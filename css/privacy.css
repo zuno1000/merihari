@@ -1,0 +1,29 @@
+/* merihari ─ privacy.css: プライバシーポリシーの ページ(privacy.html・v0.106)。アプリ本体の app.css は 読まない */
+:root { --bg: #f5f7fa; --card: #ffffff; --ink: #1b2430; --muted: #5d6b7a; --line: #d9e0e7; --accent: #1f6feb; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #12161b; --card: #1b222a; --ink: #e6ebf0; --muted: #98a5b3; --line: #2c3742; --accent: #6ea8ff; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif; font-size: 16px; line-height: 1.8; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 22px; line-height: 1.4; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 32px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+p, ul { margin: 0 0 12px; }
+ul { padding-left: 1.3em; }
+li { margin-bottom: 6px; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+.muted { color: var(--muted); font-size: 14px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; margin: 0 0 12px; background: var(--card); border-radius: 10px; overflow: hidden; font-size: 14px; line-height: 1.6; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--line); }
+thead th { border-top: 0; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.back { margin-top: 32px; }
+@media (max-width: 560px) {
+  table, thead, tbody, tr, th, td { display: block; }
+  thead { display: none; }
+  tr { border-top: 1px solid var(--line); padding: 8px 0; }
+  tr:first-child { border-top: 0; }
+  td { border-top: 0; padding: 2px 10px; }
+  td:nth-child(2) { color: var(--muted); font-size: 13px; }
+}

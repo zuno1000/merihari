@@ -328,6 +328,8 @@ function editSheet(t, today, rerender, ctx) {
   const noTimeIn = el('input', { type: 'checkbox', checked: !!t.noTime });
   const cat = el('select', cats.map((c) => el('option', { value: c.id, selected: c.id === t.categoryId }, c.name)));
   const note = el('input.text', { type: 'text', value: t.note || '', placeholder: 'メモ', maxlength: 300 });
+  const starter = el('input.text', { type: 'text', value: t.starter || '', placeholder: '例: 第 1 章だけ読む', maxlength: 120 }); // v0.106・F32-5: 最初の一歩(一口サイズ)。始めるときに 出る
+  const starterRow = el('label.field.col', [el('span.label', '最初の一歩(一口サイズ)'), starter]);
   const catRow = el('div.row.field', [el('span.label', 'カテゴリ'), cat]);
   const remRow = el('div.row.field', [el('span.label', '残り見積'), remaining, el('span.unit', '時間')]);
   const dailyRow = el('div.row.field', [el('span.label', '1日に'), dailyMin, el('span.unit', '分')]);
@@ -340,7 +342,7 @@ function editSheet(t, today, rerender, ctx) {
     weekly: weeklyRow,
     wish: el('p.muted.small', '目安は持ちません。ふれた記録と最後の日だけを見ます。'),
   };
-  const showKind = () => { for (const k of Object.keys(rows)) rows[k].hidden = k !== kind; noTimeRow.hidden = kind === 'wish' || kind === 'memo' || (kind === 'deadline' && !FEATURES.TASK_ESTIMATE); catRow.hidden = kind === 'memo'; const nt = noTimeIn.checked && kind !== 'wish' && kind !== 'memo'; remRow.hidden = nt || !FEATURES.TASK_ESTIMATE; dailyRow.hidden = kind !== 'daily' || nt; weeklyRow.hidden = kind !== 'weekly' || nt; }; // v0.44: 期限のタスクに 残り見積 と 時間を計らない は出さない
+  const showKind = () => { for (const k of Object.keys(rows)) rows[k].hidden = k !== kind; noTimeRow.hidden = kind === 'wish' || kind === 'memo' || (kind === 'deadline' && !FEATURES.TASK_ESTIMATE); catRow.hidden = kind === 'memo'; starterRow.hidden = kind === 'memo' || !FEATURES.STAGE; const nt = noTimeIn.checked && kind !== 'wish' && kind !== 'memo'; remRow.hidden = nt || !FEATURES.TASK_ESTIMATE; dailyRow.hidden = kind !== 'daily' || nt; weeklyRow.hidden = kind !== 'weekly' || nt; }; // v0.44: 期限のタスクに 残り見積 と 時間を計らない は出さない
   noTimeIn.addEventListener('change', showKind);
   const kindSeg = el('div.seg', [['deadline', '期限'], ['daily', '毎日'], ['weekly', '毎週'], ['wish', 'やりたい'], ['memo', 'メモ']].map(([k, label]) => el('button', { type: 'button', class: k === kind ? 'active' : '', onclick: (e) => { kind = k; kindSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === e.currentTarget)); showKind(); } }, label)));
   showKind();
@@ -352,6 +354,7 @@ function editSheet(t, today, rerender, ctx) {
       ...Object.values(rows),
       noTimeRow,
       catRow,
+      starterRow,
       el('label.field.col', [el('span.label', 'メモ'), note]),
     ]),
     el('div.row', [
@@ -367,6 +370,7 @@ function editSheet(t, today, rerender, ctx) {
         if (kind === 'deadline' && !t.noTime && +remaining.value !== left0) { t.remainingH = Math.max(0, +remaining.value || 0); t.remainingSetAt = store.nowISO(); }
         t.categoryId = cat.value;
         t.note = note.value.trim();
+        if (FEATURES.STAGE) t.starter = starter.value.replace(/\s+/g, ' ').trim();
         saveTask(t); close(); rerender(); toast('保存しました');
       } }, '保存'),
     ]),

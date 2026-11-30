@@ -36,6 +36,8 @@ const LCTX = { uid: store.uid, nowISO: store.nowISO };
 const PX_PER_MIN = 1;
 const STALE_MIN = 180;
 
+import * as stage from './stage.js'; // v0.106・F32
+import { stageRow, resumeHint, saveField } from './ui-stage.js'; // v0.106・F32: ステージと 出る時刻
 const S = () => store.state.data.settings;
 const E = () => store.state.data.entries;
 const T = () => store.state.data.tasks;
@@ -224,8 +226,9 @@ export function stopRecording(at = null) {
  * アシスタントの ねぎらい(場面 work_done)→「おつかれさま」→ 作業の分と 時間 →「どこまで やった?」(いま / 5・10・15・30 分前)→「この内容で記録する」/「記録しない」/「まだ続ける」。
  * 決めるまで 記録は走ったまま。作業いがい(休憩・ダラダラ など)は これまでどおり すぐ終わる
  */
-function stopSheet(o, rerender) {
+export function stopSheet(o, rerender) {
   let back = 0, close = () => {};
+  const save = saveField(); // v0.106・F32-4: 次は ここから(セーブ)。描き直しても 消えないよう 1 回だけ 作る
   const body = el('div.pm-fin');
   const name = taskName(o.taskId, o.categoryId);
   const draw = () => {
@@ -243,14 +246,26 @@ function stopSheet(o, rerender) {
       steps.length > 1 ? el('h3.help-h', 'どこまで やった?') : null,
       steps.length > 1 ? el('p.muted.small', 'まだ記録は閉じていません。終わったのが少し前なら、その時刻に直してから 記録してください(あとで カレンダーからも直せます)。') : null,
       steps.length > 1 ? el('div.chips.small.pm-how', { role: 'group', 'aria-label': '終わった時刻' }, steps.map((k) => el('button.chip.sm2', { type: 'button', class: `chip sm2${k === back ? ' on' : ''}`, 'aria-pressed': k === back ? 'true' : 'false', onclick: () => { back = k; draw(); } }, k ? `${k} 分前` : `いま(${mm(n.min % 1440)})`))) : null,
+      save ? save.node : null,
       el('div.row.pm-fin-btns', [
         el('button.btn', { type: 'button', onclick: () => { commit(log.remove(E(), o.id, LCTX), `${name} の記録を捨てる`); refreshAddButton(); sync.autoSync(); close(); toast('記録しませんでした'); } }, '記録しない'),
-        el('button.btn.primary.grow', { type: 'button', onclick: () => { stopRecording(back ? endMin : null); close(); } }, 'この内容で記録する'),
+        el('button.btn.primary.grow', { type: 'button', onclick: () => { const memo = save ? save.value() : ''; stopRecording(back ? endMin : null); if (memo) saveLatest({ taskId: o.taskId || null, categoryId: o.categoryId }, memo); close(); } }, 'この内容で記録する'),
       ]),
       el('div.row', el('button.btn.ghost.grow', { type: 'button', onclick: () => close() }, 'まだ続ける')),
     ].filter(Boolean));
   };
   close = sheet((c) => { close = c; draw(); return [body]; }, () => rerender());
+}
+/**
+ * セーブ(v0.106・F32-4「次は ここから」): その 作業(タスクが あれば タスク、無ければ タスクを 付けていない その カテゴリ)の いちばん 新しい 閉じた記録に 1 行 残す。
+ * 次に 同じ 作業を 始めるとき、記録中のカードや タイマーの 確認に「前回のセーブ」として 出る(stage.resumeOf)。残せたら true
+ */
+export function saveLatest(key, text) {
+  const memo = stage.cleanSave(text), e = memo ? stage.latestOf(E(), key) : null;
+  if (!e) return false;
+  commit(log.update(E(), e.id, { save: memo }, LCTX), 'セーブのメモ');
+  sync.autoSync();
+  return true;
 }
 /** 閉じた記録を足す(後から記録・v0.15の主役)。date の記録のすき間を閉じて保存 */
 function addClosed({ date, startMin, endMin, categoryId, taskId = null, busyKey: bk = null, note = '', tidy = true, asKind = null }) {
@@ -638,6 +653,7 @@ function focusBox(n, rerender, ctx) {
     el('h2', '今日やること'),
     el('section.card.fx-card', [
       prog,
+      stageRow(rerender), // v0.106・F32-1: 次の予定まで 使える時間 / いまの ステージと ボス(押すと 今日のステージ)
       rows.length ? el('div.fx-rows', rows) : el('p.muted.small.fx-none', '24 時間以内が期限のタスクも 習慣も ありません。'),
       nudge ? el('p.fx-nudge', nudge) : null,
       ask,
@@ -713,10 +729,12 @@ function recordingCard(o, n, rerender) {
   // v0.31(F1-20 改): カテゴリにほかの種別があるときだけ、種別のチップ(趣味 / 作業)。タップでこの記録の種別を変える
   const kc = kindChips(c, o.asKind || null, (v) => { commit(log.update(E(), o.id, { asKind: v }, LCTX), '種別の変更'); sync.autoSync(); toast(`${c.name} を${kindNameOf(v || c.kind) || ''}として記録`); });
   const asRow = kc ? el('div.countas-row', kc) : null;
+  const hint = store.entryRole(S(), o).work ? resumeHint({ taskId: o.taskId || null, categoryId: o.categoryId }, o.id) : null; // v0.106・F32-4: 前回の セーブ(無ければ タスクの 最初の一歩)
   const node = el('section.now-card.big', { style: { borderLeftColor: c.color } }, [
     el('button.now-main', { type: 'button', onclick: () => editEntrySheet(o.id, n, rerender) }, [el('b', t ? t.name : c.name), elapsed, sub]),
     el('div.row.hero-btns', [el('button.btn.sm', { type: 'button', onclick: () => chipsSheet(n, rerender, 'now') }, '別のことへ'), el('button.btn.sm.primary', { type: 'button', onclick: () => { if (store.entryRole(S(), o).work) stopSheet(o, rerender); else { stopRecording(); rerender(); } } }, o.plannedMin && log.elapsedMin(o, n.date, n.min) >= o.plannedMin ? '区切る' : '終わる')]), // v0.76: 作業は 確かめてから閉じる
     asRow,
+    hint ? el('p.now-resume', hint) : null,
   ].filter(Boolean));
   return { node, tick: (m) => { elapsed.textContent = fmtMinJa(log.elapsedMin(o, m.date, m.min)); sub.textContent = subText(m); } };
 }

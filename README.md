@@ -5,6 +5,7 @@
 サーバー無し・無料。GitHub Pages で配信。データは端末(localStorage)と、端末側で暗号化して置く Google Drive(appDataFolder)だけ。
 
 - 公開URL: https://zuno1000.github.io/merihari/
+- プライバシーポリシー: https://zuno1000.github.io/merihari/privacy.html
 - 仕様書(正): [docs/仕様書.html](docs/仕様書.html)(要件 ID F1-1 … F12-5)
 
 ## 画面(5 タブ+設定)

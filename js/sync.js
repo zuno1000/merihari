@@ -321,6 +321,20 @@ export async function writeWatchDigest({ interactive = false, force = false } = 
   return 'ok';
 }
 
+/**
+ * 端末の アシスタントの絵(v0.106・F31-6)を Drive の アプリ用の場所に 置く / 消す。name は 表情(watch.FACES)。body = watch.sealBytes の 文字列(null で 消す)。
+ * 設定の 画面から 呼ぶ(同期とは 別)。戻り値 'ok' | 'skip'(Google の確認が 通らない)。失敗は 投げる
+ */
+export async function writeWatchFace(name, body, { interactive = true } = {}) {
+  const fname = watch.faceFile(name);
+  if (!FEATURES.WATCH || !fname) throw new Error('表情の名前が 違います');
+  if (!(await getToken({ interactive }))) return 'skip';
+  const file = await findFile(interactive, fname);
+  if (body == null) { if (file) await gfetch(`https://www.googleapis.com/drive/v3/files/${file.id}`, { method: 'DELETE' }, { interactive }); return 'ok'; }
+  await upload(file?.id || null, body, interactive, fname);
+  return 'ok';
+}
+
 let syncing = null;
 /** 同期で手元のデータが変わったあとに呼ぶ(main.js が画面の描き直しを登録する) */
 export const hooks = { onChanged: null };

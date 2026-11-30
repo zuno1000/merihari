@@ -10,11 +10,12 @@ import * as pomo from './pomo.js';
 import * as sync from './sync.js';
 import * as bgm from './bgm.js';
 import { bgmOn, suggestBgm, playSuggested, playBgm, NOTE_ICON } from './ui-bgm.js';
-import { addSpans, catOf } from './ui-today.js';
+import { addSpans, catOf, saveLatest } from './ui-today.js';
 import { bubble, buddyOn } from './ui-buddy.js';
 import { dateKey, minuteOfDay, effectiveDay, fmtMinJa } from './time.js';
 import { FEATURES } from './features.js';
 
+import { resumeHint, saveField } from './ui-stage.js'; // v0.106・F32-4: 前回の セーブと、終えるときの セーブ
 const S = () => store.state.data.settings;
 const P = () => pomo.normalizePomo(S().pomo);
 export const pomoOn = () => FEATURES.POMO && !!store.state.data.meta.setupAt && P().enabled;
@@ -86,6 +87,7 @@ export function startPomo({ categoryId, taskId = null, sets = null, nav = null }
  */
 export function startSheet({ categoryId, taskId = null, after = null }) {
   const name = nameOf({ categoryId, taskId });
+  const hint = resumeHint({ taskId, categoryId });
   const body = el('div.pm-fin.pm-go');
   let close = () => {};
   const tile = (k, v) => el('div.pm-tile', [el('span.pm-tk', k), el('b.pm-tv', v)]);
@@ -96,6 +98,7 @@ export function startSheet({ categoryId, taskId = null, after = null }) {
     body.replaceChildren(
       el('h2.pm-fin-h', 'タイマーで始める'),
       el('p.pm-go-name', [el('i.dot', { style: { background: catOf(categoryId).color }, 'aria-hidden': 'true' }), el('b', name)]),
+      ...(hint ? [el('p.sg-hint', hint)] : []),
       el('div.pm-tiles', [tile('作業', `${p.work} 分`), tile('休憩', `${p.rest} 分`), tile('合計', fmtMinJa(total))]),
       el('h3.help-h', 'セット数'),
       el('div.pm-sets', { role: 'group', 'aria-label': 'セット数' }, [
@@ -142,11 +145,12 @@ export function finishSheet(run, stopMs, after) {
   const name = nameOf(run);
   const toEntry = (s) => { const d = new Date(s.startMs); const ed = effectiveDay(S(), dateKey(d), minuteOfDay(d)); return { date: ed.date, startMin: ed.min, endMin: ed.min + s.min, categoryId: s.kind === 'work' ? run.categoryId : run.restId, taskId: s.kind === 'work' ? run.taskId : null }; };
   const finish = (msg) => { decided = true; clearPomo(); close(); toast(msg); };
+  const save = saveField();
   const draw = () => {
     const list = pomo.spans(run, endMs, { sets, rest });
     const sm = pomo.summary(list);
     const tile = (k, v) => el('div.pm-tile', [el('span.pm-tk', k), el('b.pm-tv', v)]);
-    const record = () => { const n = addSpans(list.map(toEntry)); finish(n ? `作業 ${fmtMinJa(sm.workMin)} を記録しました` : '記録するものは ありませんでした'); };
+    const record = () => { const n = addSpans(list.map(toEntry)); const memo = save ? save.value() : ''; if (n && memo) saveLatest({ taskId: run.taskId || null, categoryId: run.categoryId }, memo); finish(n ? `作業 ${fmtMinJa(sm.workMin)} を記録しました` : '記録するものは ありませんでした'); };
     body.replaceChildren(...[
       bubble('pomo_done', { n: sm.sets || maxSets || 1, min: sm.workMin }, 'happy'),
       el('h2.pm-fin-h', buddyOn() ? (early ? 'ここまで' : 'タイマー終了') : (early ? 'ここまで。おつかれさま' : 'タイマー終了。おつかれさま')), // v0.93: ねぎらいは 上の吹き出しが言う(二重に言わない)
@@ -160,6 +164,7 @@ export function finishSheet(run, stopMs, after) {
         el('span.pm-pn', [el('i.dot', { style: { background: catOf(s.kind === 'work' ? run.categoryId : run.restId).color }, 'aria-hidden': 'true' }), s.kind === 'work' ? name : catOf(run.restId).name]),
         el('span.pm-pm', fmtMinJa(s.min)),
       ]))) : null,
+      list.length && save ? save.node : null,
       el('div.row.pm-fin-btns', [
         el('button.btn', { type: 'button', onclick: () => finish('記録しませんでした') }, '記録しない'),
         list.length ? el('button.btn.primary.grow', { type: 'button', onclick: record }, 'この内容で記録する') : null,

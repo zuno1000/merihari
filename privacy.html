@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
+<title>メリハリ(merihari)プライバシーポリシー</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="css/privacy.css">
+</head>
+<body>
+<main>
+<h1>メリハリ(merihari)プライバシーポリシー</h1>
+<p class="muted">最終更新: 2026年11月30日</p>
+
+<p>このページは、個人用の時間管理アプリ「メリハリ(merihari)」(<a href="./">https://zuno1000.github.io/merihari/</a>)と、その表示用の腕時計型端末「merihari-watch」が、利用者のデータをどう扱うかを説明します。</p>
+
+<h2>1. まとめ</h2>
+<ul>
+<li>メリハリにはサーバーがありません。開発者は、利用者のデータを受け取らず、見ることもできません。</li>
+<li>データは、利用者の端末の中と、利用者自身の Google ドライブの「アプリ用の場所」にだけ置きます。</li>
+<li>Google ドライブに置く分は、端末の側で暗号化してから送ります。</li>
+<li>Google カレンダーからは、予定の「時間帯」だけを読みます。予定の名前、場所、参加者は読みません。</li>
+<li>広告、アクセス解析、追跡のための Cookie は使いません。</li>
+</ul>
+
+<h2>2. 保存するデータと置き場所</h2>
+<p>利用者がアプリに入力したもの(行動の記録、タスク、自分で置いた予定、日記、お金の記録、設定など)を保存します。置き場所は次の 2 つだけです。</p>
+<ul>
+<li><strong>利用者の端末</strong>: ブラウザーの保存領域(localStorage と IndexedDB)。写真やアシスタントの絵などの画像は、端末の中にだけ置きます(端末 merihari-watch に渡すと決めたアシスタントの絵だけは、暗号化して下の Google ドライブに置きます)。</li>
+<li><strong>利用者自身の Google ドライブ</strong>(同期を有効にした場合だけ): アプリ用の場所(appDataFolder)に、1 つの暗号化したファイルとして置きます。暗号化は端末の中で行い(AES-256-GCM。鍵は利用者が決めたパスフレーズから作ります)、パスフレーズは開発者にも Google にも送りません。</li>
+</ul>
+
+<h2>3. Google のユーザーデータの扱い</h2>
+<p>メリハリと merihari-watch は、利用者が許可した場合に限り、次の権限(スコープ)で Google のデータにアクセスします。</p>
+<table>
+<thead><tr><th>権限</th><th>使うもの</th><th>読むもの・使い道</th></tr></thead>
+<tbody>
+<tr><td><code>calendar.freebusy</code></td><td>メリハリ</td><td>予定が入っている時間帯(開始と終了)だけを読み、カレンダーの画面に「予定の時間」として表示し、空き時間の計算に使います。予定の名前、場所、参加者、説明は読みません。読んだ時間帯は端末の中にだけ置き、Google ドライブにも送りません。カレンダーへの書き込みはしません。</td></tr>
+<tr><td><code>drive.appdata</code></td><td>メリハリ・merihari-watch</td><td>このアプリ専用の場所だけを読み書きします。利用者のほかのファイルには触れません。メリハリは、暗号化したデータのファイルと、端末 merihari-watch に渡す小さな暗号化ファイル(期限の近いタスク、自分で置いた予定、アシスタントの絵など)を置きます。merihari-watch は、その受け渡し用のファイルを読むだけです。</td></tr>
+<tr><td><code>calendar.events.readonly</code></td><td>merihari-watch</td><td>今日と明日の予定の名前と時刻を読み、端末の画面に表示するためだけに使います。読んだ内容は端末の中にだけ置き、ほかへ送りません。カレンダーへの書き込みはしません。</td></tr>
+</tbody>
+</table>
+<p>Google の API から受け取った情報の使用と、ほかのアプリへの転送は、<a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API サービスのユーザーデータに関するポリシー</a>(Limited Use の要件を含む)に従います。具体的には次のとおりです。</p>
+<ul>
+<li>上の表に書いた、利用者に見える機能を提供するためにだけ使います。</li>
+<li>第三者に渡しません。販売しません。広告に使いません。</li>
+<li>AI や機械学習のモデルの学習に使いません。</li>
+<li>開発者を含め、人が読むことはありません(データは開発者に届きません)。</li>
+</ul>
+
+<h2>4. 外部との通信</h2>
+<p>アプリ本体は GitHub Pages から配信されます。そのため、GitHub がアクセスの記録(IP アドレスなど)を取ることがあります(<a href="https://docs.github.com/ja/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub のプライバシーに関する声明</a>)。</p>
+<p>次の通信は、利用者が設定でその機能を有効にした場合にだけ行います。どれも、記録、日記、お金の内容は送りません。</p>
+<ul>
+<li><strong>Google</strong>(同期、カレンダー): 3 に書いたとおりです。</li>
+<li><strong>Open-Meteo</strong>(天気と服装): 登録した地域の緯度と経度を送り、天気予報を受け取ります。</li>
+<li><strong>GitHub の API</strong>(キャッチアップ、外部のタスクリスト): 利用者自身のリポジトリにあるファイルを読みます。利用者が貼ったアクセストークンは端末の中にだけ置きます。</li>
+<li><strong>公共交通オープンデータセンター(ODPT)</strong>(次の電車): 利用者自身のアクセストークンで、登録した駅の時刻表を受け取ります。</li>
+<li><strong>Apple の iTunes Search API</strong>(アルバムジャケット): 検索の語を送り、アルバムの情報と画像の場所を受け取ります。</li>
+<li><strong>Google 翻訳</strong>(英単語のマイ単語の辞書引き): 調べた単語を送り、訳を受け取ります。</li>
+<li><strong>画像の表示</strong>: 記事の画像、YouTube のサムネイル、Apple の画像などは、それぞれの配信元から直接読み込みます。</li>
+</ul>
+<p>アプリが利用者の記録を AI のサービスへ自動で送ることはありません。「AI に頼む文をコピー」の機能は、文をクリップボードに入れるだけで、どこに貼るかは利用者が決めます。</p>
+
+<h2>5. データを消す・連携をやめる</h2>
+<ul>
+<li>端末のデータは、アプリの「設定」の「データ」の欄から消せます。Google ドライブに置いた分も、同じ画面から消せます。</li>
+<li>Google との連携は、アプリの「設定 › Google(カレンダー・Drive)」で切れます。Google アカウントの「<a href="https://myaccount.google.com/permissions" rel="noopener">アカウントにアクセスできるアプリ</a>」からも、いつでも取り消せます。</li>
+<li>merihari-watch の中のデータは、端末の初期化で消えます。</li>
+</ul>
+
+<h2>6. 子どもの利用</h2>
+<p>メリハリは開発者個人のためのアプリで、子どもに向けたものではありません。</p>
+
+<h2>7. 変更と連絡先</h2>
+<p>このポリシーを変えるときは、このページを書き換え、上の「最終更新」の日付を改めます。</p>
+<p>質問は、GitHub のリポジトリの Issues(<a href="https://github.com/zuno1000/merihari/issues" rel="noopener">https://github.com/zuno1000/merihari/issues</a>)へお寄せください。</p>
+
+<p class="back"><a href="./">メリハリを開く</a></p>
+</main>
+</body>
+</html>

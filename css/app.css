@@ -2305,3 +2305,43 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 .pr-seg .pr-face img.pr-logo{height:auto;max-height:74%;object-fit:contain;flex:none}
 .pr-face .pr-text{height:auto;padding:0 3mm;flex:none}
 .pr-face .pr-text small{color:inherit;opacity:.75}
+/* v0.106・F32: ステージと 出る時刻。ホームの「今日やること」の 1 行(.fx-stage。出る時刻が 近いときだけ 青)・今日のステージの シート(.sg-*)・記録中のカードの「前回のセーブ」(.now-resume) */
+.fx-stage{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:40px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font:inherit;font-size:13px;text-align:left;padding:8px 0 0;cursor:pointer}
+.fx-sl{font-weight:600;white-space:nowrap}
+.fx-sv{color:var(--muted);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-sc{color:var(--muted)}
+.fx-stage.hot{background:var(--accent);color:var(--on-accent);border-top:0;border-radius:10px;padding:8px 10px;margin-top:2px}
+.fx-stage.hot .fx-sv,.fx-stage.hot .fx-sc{color:var(--on-accent)}
+.now-resume,.sg-hint{margin:0;font-size:13px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.now-resume{padding:0 2px}
+.sg-anchor{margin:0;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.sg-held{font-size:13px;color:var(--muted)}
+.sg-stages{display:flex;flex-direction:column}
+.sg-stage{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"n u" "b b";align-items:baseline;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line)}
+.sg-stage:first-child{border-top:0}
+.sg-stage.past{opacity:.55}
+.sg-sn{grid-area:n;display:flex;align-items:baseline;gap:8px}
+.sg-sn b{font-size:16px}
+.sg-stage.now .sg-sn b::after{content:"・いま";font-size:12px;font-weight:600;color:var(--accent)}
+.sg-st{font-size:12px;color:var(--muted)}
+.sg-su{grid-area:u;text-align:right;font-size:13px;color:var(--muted)}
+.sg-boss{grid-area:b;min-height:40px;border:1px dashed var(--line);border-radius:10px;background:none;color:var(--muted);font:inherit;font-size:14px;text-align:left;padding:6px 12px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-boss.set{border-style:solid;color:var(--fg);font-weight:600;background:var(--bg)}
+.sg-boss.done{color:var(--muted);font-weight:400}
+.sg-breathwrap{border-top:1px solid var(--line);padding-top:10px}
+.sg-breath{display:flex;align-items:center;gap:14px;min-height:64px;padding:4px 6px}
+.sg-dot{flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent);opacity:.5;transform:scale(1);transition:transform 2s ease-in-out,opacity 2s ease-in-out}
+.sg-dot.in{transform:scale(1.6);opacity:.75}
+.sg-dot.in2{transform:scale(2);opacity:.9;transition-duration:1.2s}
+.sg-dot.out{transform:scale(1);opacity:.4;transition-duration:6s}
+.sg-bw{font-size:15px}
+.sg-save input{width:100%}
+@media (prefers-reduced-motion:reduce){.sg-dot{transition:none}}
+/* v0.106・F31-6: 端末の アシスタントの絵(.wt-faces: 表情ごとの 行。見本は 端末の 画面に 合わせて 丸く) */
+.wt-faces{display:flex;flex-direction:column}
+.wt-face{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.wt-face:first-child{border-top:0}
+.wt-fimg{width:56px;height:56px;border-radius:50%;background:var(--bg);object-fit:cover;display:block}
+.wt-fname{display:flex;flex-direction:column;gap:2px;min-width:0}
+.wt-fname span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wt-fbtns{display:flex;gap:6px}

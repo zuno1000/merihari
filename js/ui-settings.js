@@ -25,6 +25,7 @@ import { sectionSleep, sleepSummary } from './ui-sleep.js'; // v0.83・F26
 import { sectionJacket, jacketSummary } from './ui-jacket.js'; // v0.97・F29
 import { sectionRpg, rpgSummary } from './ui-rpg.js'; // v0.98・F30
 import { sectionWatch, watchSummary } from './ui-watch.js'; // v0.103・F31
+import { sectionStage, stageSummary } from './ui-stage.js'; // v0.106・F32
 import { sectionVocab, vocabSummary } from './ui-vocab.js'; // v0.85・F27
 import { notifyUrl } from './ui-pomo.js';
 import { sectionHelp, resetHelp } from './ui-help.js'; // v0.70: 使い方は 目次+テーマごとのページ
@@ -748,6 +749,7 @@ function sectionPomo(rerender) {
 
 const SECTIONS = {
   ...(FEATURES.POMO ? { pomo: { title: 'ポモドーロ', build: (re) => sectionPomo(re) } } : {}), // v0.72・F25
+  ...(FEATURES.STAGE ? { stage: { title: 'ステージと出る時刻', build: (re) => sectionStage(re) } } : {}), // v0.106・F32
   window: { title: '作業時間帯', build: () => sectionWindow() },
   help: { title: '使い方', build: (re) => sectionHelp(re) },
   categories: { title: 'カテゴリ', build: (re) => sectionCategories(re) },
@@ -889,6 +891,7 @@ export function renderSettings(view, ctx, section = null) {
       srow('作業時間帯', summary.window(), open('window')),
       srow('1日の目標', summary.goals(), open('goals')),
       srow('記録のすき間', summary.logging(), open('logging')),
+      FEATURES.STAGE ? srow('ステージと出る時刻', stageSummary(), open('stage')) : null, // v0.106・F32
       FEATURES.POMO ? srow('ポモドーロ', (() => { const p = pomo.normalizePomo(S().pomo); return p.enabled ? `${p.work} 分 × ${p.sets} セット・休憩 ${p.rest} 分${p.notify ? '・通知' : ''}` : '使わない'; })(), open('pomo')) : null,
     ]),
     group('カテゴリと色', [
@@ -940,6 +943,7 @@ export function renderSettings(view, ctx, section = null) {
     ]),
     group('アプリ', [
       srow('更新履歴', null, toggleNews), newsBox,
+      srow('プライバシーポリシー', null, () => { window.open('./privacy.html', '_blank', 'noopener'); }), // v0.106
       srow('初期設定をやり直す', null, () => { d.meta.setupAt = null; store.save(); ctx.go('settings'); }),
     ]),
   );

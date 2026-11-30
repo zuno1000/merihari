@@ -1,6 +1,8 @@
 // merihari ─ features.js: 機能の切替(v0.26)。消した機能を「容易に復活できる」ように、呼び出し側は FEATURES を見るだけにする。
 // 値を true にすればコードを足さずに戻る。設計の芯(仕様書 §2)は変えない。テストから M.features で見える。
 export const FEATURES = Object.freeze({
+  /** v0.106・F32(ユーザー要望「予定が 1 つ あるだけで 1 日が つぶれるのを アプリの側から 防ぐ」): ステージと 出る時刻。隔離した実装: js/stage.js・js/ui-stage.js と、ホームの「今日やること」の 1 行・アシスタントの場面 4 つ・記録を 終えるときの セーブの欄・設定の 1 項目・settings.stage・local.stage だけ。false で どれも出ない */
+  STAGE: true,
   /** v0.103・F31(ユーザー指示「merihari-watch からの 宿題: watch-digest.enc の 書き出しに 着手」): 端末(merihari-watch)への 受け渡しファイル。隔離した実装: js/watch.js・js/ui-watch.js と、sync.js の writeWatchDigest。設定で 有効に するまで 何も 書かない */
   WATCH: true,
   /** v0.98・F30(ユーザー要望・試作「RPG のように 行動と タスクの進みから スキルを レベルアップ・HP / MP・今週のキャラクター。既存の設計や UI は 崩さず サブ機能として」): ステータス。隔離した実装: js/rpg.js・js/ui-rpg.js と、ホームのタイル 1 つ・設定の 1 項目・settings.rpg だけ(何も 保存しない)。false で どれも出ない */
