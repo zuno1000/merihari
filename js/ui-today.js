@@ -20,7 +20,7 @@ import { artStrip } from './ui-art.js'; // v0.58・F23: 名画のピース(ホ�
 import { questStrip } from './ui-quest.js';
 import { vocabTile } from './ui-vocab.js'; // v0.85・F27: 英単語のタイル
 import { sleepTile } from './ui-sleep.js'; // v0.83・F26: 睡眠のタイル
-import { rpgStrip } from './ui-rpg.js'; // v0.102: タイルを やめて 帯に / v0.98・F30: ステータス(試作・今日のコンディション のタイル)
+import { rpgVitalsRow } from './ui-rpg.js'; // v0.102: タイルを やめて 帯に / v0.98・F30: ステータス(試作・今日のコンディション のタイル)
 import { jacketTile } from './ui-jacket.js'; // v0.97・F29: アルバムジャケット(今日のお楽しみ のタイル)
 import { drinkTile } from './ui-drinks.js'; // v0.84・F19-9: 今日の一杯 // v0.56・F22: 解読(ホームの 1 行・FEATURES.QUEST)
 import { homeRows as extRows } from './ui-ext.js'; // v0.96・F28: 外部のタスクリストの 今日の分
@@ -38,6 +38,7 @@ const STALE_MIN = 180;
 
 import * as stage from './stage.js'; // v0.106・F32
 import { thumbTile } from './ui-thumb.js'; // v0.107・F33
+import { openStatus } from './ui-buddy.js'; // v0.108: アシスタントの顔 → ステータス
 import { stageBar, resumeHint, saveField } from './ui-stage.js'; // v0.106・F32: ステージと 出る時刻
 const S = () => store.state.data.settings;
 const E = () => store.state.data.entries;
@@ -532,15 +533,14 @@ export function renderNow(view, ctx, dateArg = null) {
     // v0.71(ユーザー要望「開けば 次に何をやるか分かり、すぐ取りかかりたくなる画面に」): 今日は ①次はこれ(アシスタントの顔と吹き出し・記録中は そのカード)→ ②今日がんばること(作業の進み・期限のタスク・習慣)
     //   → ③いま知りたいこと(電車・天気・BGM・記事 のタイル)→ ④小説と図録の進み・日報 / ふり返る / 話す。円と内訳・キャッチアップの折りたたみ・BGM の 1 行は 今日のホームから外した(過去の日は これまでどおり 円と内訳)
     ...(isToday ? [
-      // v0.107・F2-12(実機 FB「機能が 増えて、開いても ぱっと見で 何を すればいいか 分からない。開く 気力が 起きない。言葉でなく 見た目で」): 上から
-      //   ①時間の 帯(使える時間・出る時刻・今日の ステージ)→ ②はじめる(いつも 同じ 場所の 丸い ボタン。1 回 押せば 記録が 始まる。記録中 / タイマー中は その カード)
-      //   → ③今日やること(その場で 足せる)。ここまでが ひと画面。アシスタントの ひとことは 読まなくて 済むよう 下へ(出る時刻は 帯が 青く なって 知らせる)
+      // v0.108(実機FB「はじめるは使わないので廃止」「ステータスとアシスタントを合体」): 上から ①時間の帯 → (記録中/タイマー中だけ そのカード)→ ②今日やること
+      //   → ③アシスタント(顔を押すとステータス。下にLvとHP/MP)→ 今日のコンディション → メニューの行。記録を始めるのは右下の＋、ポモドーロは「作業のおとも」の中
       stageBar(rerender),
-      hero ? el('section.nx-card.rec', [hero.node]) : startRow(e, rerender),
+      hero ? el('section.nx-card.rec', [hero.node]) : null,
       focusBox(e, rerender, ctx), // 今日やること: 作業の進み・期限のタスク・今日の習慣(F5-15)を 1 枚に
-      tileGroup('今日のコンディション', [trainTile(ctx), weatherTile(ctx), sleepTile()], rpgStrip(), 'cond'),
-      homeMenu(ctx, rerender),
       topCard(ctx),
+      tileGroup('今日のコンディション', [trainTile(ctx), weatherTile(ctx), sleepTile()], null, 'cond'),
+      homeMenu(ctx, rerender),
       buddyActs(ctx),
       S().brief?.enabled !== false && ctx.openBrief && !buddyOn() ? el('button.btn.sm.ghost.brief-link', { type: 'button', onclick: () => ctx.openBrief() }, '日報をもう一度 ›') : null, // v0.55・F21: 閉じたあとでも見直せる(いまの時点で作り直す)
     ] : [
@@ -564,12 +564,11 @@ export function renderNow(view, ctx, dateArg = null) {
  * v0.71〜v0.94 の「次はこれ」は 廃止(v0.95)。v0.95〜v0.106 は いちばん上の カード(記録中は その下に 記録中のカード)だった
  */
 function topCard(ctx) {
-  const head = buddyHead(ctx);
-  return head ? el('section.nx-card', [head]) : null;
+  const head = buddyHead(ctx), vit = rpgVitalsRow(() => openStatus(ctx, () => ctx.redraw())); // v0.108: 顔の下にLvとHP/MP(押すとステータス)。ホームの「今日のコンディション」の帯(rpgStrip)は無くした
+  return head || vit ? el('section.nx-card', [head, vit].filter(Boolean)) : null;
 }
 const TILE_ICON = {
-  pomo: () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'qs-tico' }, [svg('circle', { cx: 12, cy: 13.5, r: 7.5 }), svg('path', { d: 'M12 9.5v4l2.5 1.5M9.5 3h5M12 3v3' })]),
-  more: () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'qs-plus' }, [svg('path', { d: 'M12 6v12M6 12h12' })]),
+  pomo: () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'qt-ico' }, [svg('circle', { cx: 12, cy: 13.5, r: 7.5 }), svg('path', { d: 'M12 9.5v4l2.5 1.5M9.5 3h5M12 3v3' })]),
 };
 /** タイマーで 始める ものを えらぶ シート(v0.95 の ポモドーロのタイルの 中身。v0.107 は「はじめる」の「ほか」から・タイマーの 印が 入のとき): 期限の近いタスクや 今日の予定(next.candidates)と 作業のカテゴリ → ui-pomo.startSheet */
 function pomoPick(n, rerender) {
@@ -591,37 +590,11 @@ function pomoPick(n, rerender) {
     ];
   });
 }
-/**
- * ② はじめる(v0.107・F2-12): 丸い ボタンが 3 つまで(next.quickStarts: 時間を 計る 習慣 → 作業のカテゴリ。並びは 動かさない)と「ほか」。
- * ボタン = 輪(習慣は 今日の分 / 目安・カテゴリは 今日 記録が あれば 1 周)+ まん中に 名前の 頭の 1 字 + 下に 名前と 今日の分。**1 回 押すと その 作業の 記録が 始まる**(シートを はさまない)。
- * 右上の タイマーの 印(ポモドーロを 使っているときだけ)を 入れると、押したときに タイマーの 確認(startSheet)へ。印は この端末が 覚える(local.startTimer)。
- * 「ほか」= 記録の シート(chipsSheet。タイマーが 入なら pomoPick)。v0.95〜v0.106 の「記録する」「ポモドーロ」の タイルを 置き換えた
- */
-function startRow(n, rerender) {
-  const qs = next.quickStarts({ date: n.date, nowMin: n.min, entries: E(), tasks: T(), settings: S() });
-  const timer = pomoOn() && store.state.local.startTimer === true;
-  const go = (p) => { if (timer) startSheet({ categoryId: p.categoryId, taskId: p.taskId, after: rerender }); else { startCategory(p.categoryId, null, { taskId: p.taskId }); rerender(); } };
-  const R0 = 27, C0 = 2 * Math.PI * R0;
-  const ringOf = (rate, color, inner) => el('span.qs-ring', [
-    svg('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' }, [
-      svg('circle', { class: 'qs-track', cx: 32, cy: 32, r: R0, stroke: color || 'currentColor' }),
-      rate > 0 ? svg('circle', { class: 'qs-arc', cx: 32, cy: 32, r: R0, 'stroke-dasharray': `${(C0 * Math.min(1, rate)).toFixed(1)} ${C0.toFixed(1)}`, transform: 'rotate(-90 32 32)' }) : null,
-    ].filter(Boolean)),
-    inner,
-  ]);
-  const btn = (p) => {
-    const sub = p.kind === 'habit' ? (p.done ? '済' : `${p.doneMin} / ${p.targetMin}分`) : p.doneMin > 0 ? fmtMin(p.doneMin) : '';
-    return el('button.qs-btn', { type: 'button', class: `qs-btn${p.done ? ' done' : ''}`, 'aria-label': `${p.title} を ${timer ? 'タイマーで' : 'いまから'} 始める${sub ? `(今日 ${sub})` : ''}`, onclick: () => go(p) }, [
-      ringOf(p.rate, catOf(p.categoryId).color, el('span.qs-g', p.done ? '✓' : p.glyph)), el('span.qs-n', p.title), el('span.qs-s', sub),
-    ]);
-  };
-  const other = el('button.qs-btn.more', { type: 'button', 'aria-label': timer ? 'ほかの 作業を タイマーで 始める' : 'ほかの ことを 記録する', onclick: () => (timer ? pomoPick(n, rerender) : chipsSheet(effNow(), rerender)) }, [ringOf(0, null, TILE_ICON.more()), el('span.qs-n', 'ほか'), el('span.qs-s', '')]);
+/** 「作業のおとも」のシートのポモドーロのタイル(v0.108。v0.107の「はじめる」の丸いボタンは廃止=実機FB「使わない」): 押すと やることをえらぶシート(pomoPick)→ タイマーの確認。使っていなければ null */
+function pomoTile(rerender) {
+  if (!pomoOn()) return null;
   const p = S().pomo || {};
-  const toggle = pomoOn() ? el('button.qs-timer', { type: 'button', class: `qs-timer${timer ? ' on' : ''}`, 'aria-pressed': timer ? 'true' : 'false', 'aria-label': `タイマー(${p.work || 25} 分)で 始める`, onclick: () => { store.state.local.startTimer = !timer; store.saveLocal(); rerender(); } }, [TILE_ICON.pomo(), `${p.work || 25}分`]) : null;
-  return el('section.group.quick-start', [
-    el('div.qs-head', [el('h2', 'はじめる'), toggle].filter(Boolean)),
-    el('div.qs-row', [...qs.picks.map(btn), other]),
-  ]);
+  return el('button.qtile.pm', { type: 'button', 'aria-label': 'ポモドーロのタイマーで作業を始める', onclick: () => pomoPick(effNow(), rerender) }, [TILE_ICON.pomo(), el('span.qt-v', `${p.work || 25}分`), el('span.qt-k', 'ポモドーロ')]);
 }
 /**
  * ② 今日やること(v0.95 で 見出しを「今日がんばること」から 変え、行を 5 つまでに: 期限のタスク 3 件まで → 習慣。あふれた分は「ほか ◯ 件 ›」)。v0.71。v0.73 ユーザー要望「がんばること・タスク・習慣が とっ散らかっているので 統合を」): 1 枚のカードに
@@ -729,7 +702,7 @@ function tileGroup(title, tiles, extra = null, cls = '') {
  * 行の 右には いまの様子を 短く(タイルの 大きい文字を 2 つまで)。押すと シートが 開き、中に これまでの タイルが 並ぶ。使っているものが 無い行は 出さない
  */
 function homeMenu(ctx, rerender) {
-  const aid = () => [bgmTile(rerender), vocabTile(rerender), thumbTile()].filter(Boolean); // thumbTile(v0.107・F33): YouTube の サムネイル
+  const aid = () => [pomoTile(rerender), bgmTile(rerender), vocabTile(rerender), thumbTile()].filter(Boolean); // thumbTile(v0.107・F33): YouTube の サムネイル
   const fun = () => tileGroup('今日のお楽しみ', [drinkTile(ctx, rerender), feedTile(rerender, buddyOn() ? `${buddyName()}が集めた記事` : 'キャッチアップ'), jacketTile()], stripRow([questStrip(), artStrip()]));
   const brief = (nodes) => nodes.map((t) => (t.querySelector('.qt-v, .q-s-label')?.textContent || '').trim()).filter(Boolean).slice(0, 2).join('・');
   const open = (title, build) => sheet((close) => {

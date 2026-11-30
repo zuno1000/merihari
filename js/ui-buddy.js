@@ -28,7 +28,7 @@ import * as pomo from './pomo.js';
 import { sleepTopic } from './ui-sleep.js'; // v0.83・F26: 睡眠の声かけ
 import { drinkBrief } from './ui-drinks.js'; // v0.86・F19-15: 日報の「今日の一杯」
 import { vocabTopic } from './ui-vocab.js'; // v0.85・F27: 英単語の声かけ
-import { rpgTopic } from './ui-rpg.js'; // v0.102・F30-12: ステータスの Lv が 上がった 知らせ
+import { rpgTopic, rpgOn, rpgSheet } from './ui-rpg.js'; // v0.102・F30-12: ステータスの Lv が 上がった 知らせ
 import { stageTopic } from './ui-stage.js'; // v0.106・F32: 予定の 手前の 使える時間・出る時刻・新しい 区切り
 import { runNow } from './ui-pomo.js'; // v0.73: タイマーの間は 作業中 / 休憩中 として話す
 
@@ -172,7 +172,7 @@ export function buddyHead(ctx) {
     if (face !== mood) { mood = face; clear(av); av.append(avatar(l.mood, 56)); }
   };
   const node = el('div.bd-home', [
-    el('button.bd-avbtn', { type: 'button', 'aria-label': `${b.name}(アシスタント)を開く`, onclick: () => openBuddy(ctx, paint) }, av),
+    el('button.bd-avbtn', { type: 'button', 'aria-label': `${b.name}(アシスタント)を開く`, onclick: () => openStatus(ctx, paint) }, av),
     el('button.bd-bubble.bd-tap', { type: 'button', 'aria-label': 'ほかのコメントを聞く', onclick: () => paint(true) }, [nameEl, text]),
   ]);
   paint();
@@ -378,9 +378,17 @@ function talk(ctx, redraw) {
 }
 
 /** アシスタントのシート: 顔と ひとこと → 日報を開く → 話す / 手帳 */
-export function openBuddy(ctx, onClose = null) {
+/** シートのいちばん上の切り替え(v0.108: ステータスとアシスタントを1つに): ステータス / 話す / 手帳 */
+const sheetTabs = (cur, go) => el('div.seg.bd-tabs', { role: 'tablist', 'aria-label': 'アシスタントのシートの中身' }, [rpgOn() ? ['status', 'ステータス'] : null, ['talk', '話す'], ['note', '手帳']].filter(Boolean)
+  .map(([k, t]) => el('button', { type: 'button', role: 'tab', class: k === cur ? 'active' : '', 'aria-selected': k === cur ? 'true' : 'false', onclick: () => { if (k !== cur) go(k); } }, t)));
+/** アシスタントの顔を押したとき(v0.108): ステータスのシート(上の切り替えで 話す / 手帳 へ)。ステータスを使っていなければ 話す */
+export function openStatus(ctx, onClose = null) {
+  if (!rpgOn()) { openBuddy(ctx, onClose); return; }
+  rpgSheet({ tabs: (close) => sheetTabs('status', (k) => { close(); openBuddy(ctx, onClose, k); }), onClose });
+}
+export function openBuddy(ctx, onClose = null, tab0 = 'talk') {
   const body = el('div.bd-sheet');
-  let tab = 'talk', close = () => {};
+  let tab = tab0 === 'note' ? 'note' : 'talk', close = () => {};
   const draw = () => {
     const b = B(), l = buddy.homeLine(homeState(), buddy.voiceOf(b), seed(), b.lines);
     clear(body);
@@ -388,7 +396,7 @@ export function openBuddy(ctx, onClose = null) {
       el('div.bd-top', [avatar(l.mood, 64), el('div.bd-bubble.big', [el('span.bd-name', b.name), el('span.bd-text', l.text)])]),
       b.chars.length > 1 ? charChips(b, (id) => { S().buddy = buddy.selectChar(b, id); store.touchSettings(); autoSync(); draw(); }) : null,
       el('div.row.bd-acts', [ctx && ctx.openBrief && S().brief?.enabled !== false ? el('button.btn.sm', { type: 'button', onclick: () => { close(); ctx.openBrief(); } }, '今日の日報を開く') : null]),
-      el('div.seg', [['talk', '話す'], ['note', '手帳']].map(([k, t]) => el('button', { type: 'button', class: k === tab ? 'active' : '', onclick: () => { tab = k; draw(); } }, t))),
+      sheetTabs(tab, (k) => { if (k === 'status') { close(); openStatus(ctx, onClose); } else { tab = k; draw(); } }),
       tab === 'talk' ? talk(ctx, draw) : notebook(draw),
       el('div.row', el('button.btn.primary.grow', { type: 'button', onclick: () => close() }, '閉じる')),
     ].filter(Boolean));

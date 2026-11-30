@@ -49,18 +49,12 @@ const setAv = (blob) => { if (avUrl) URL.revokeObjectURL(avUrl); avUrl = blob ? 
  * ホームの「今日のコンディション」の 帯(v0.102): アイコン → Lv と 肩書き → HP / MP の 棒 → 今週の試練の 進み(果たした数の 印)。タップで シート。使っていなければ null。
  * タイルの 並び(電車・天気・睡眠)には 入れない(4 つ 並ぶと 窮屈だった)
  */
-export function rpgStrip() {
+export function rpgVitalsRow(onOpen) {
   if (!rpgOn()) return null;
-  const x = snapshot(), g = x.g, v = x.v, who = rpg.resolveTitle(C(), x.ch, g.owned), up = rpg.lvUpOn(g, x.n.date);
-  const got = g.trials.filter((t) => t.got).length;
-  const ico = el('span.rp-sico', SHIELD('qt-ico'));
-  avReady().then((u) => { if (u && ico.isConnected) { clear(ico); ico.append(el('img', { src: u, alt: '' })); } });
+  const x = snapshot(), g = x.g, v = x.v, up = rpg.lvUpOn(g, x.n.date);
   const meter = (key, val) => el('span.rp-sm', [el('b', key), bar(val / 100, key.toLowerCase()), el('span', String(val))]);
-  return el('button.rp-strip', { type: 'button', 'aria-label': `ステータス(レベル ${g.lv}・${who.title}・HP ${v.hp}・MP ${v.mp}・今週の試練 ${got} / ${g.trials.length})`, onclick: () => rpgSheet() }, [
-    ico,
-    el('span.rp-swho', [el('b', [`Lv ${g.lv}`, up ? el('span.rp-up', 'UP') : null]), el('span', who.title)]),
-    el('span.rp-smeters', [meter('HP', v.hp), meter('MP', v.mp)]),
-    g.trials.length ? el('span.rp-strial', [el('span.rp-sdots', { 'aria-hidden': 'true' }, g.trials.map((t) => el('i', { class: t.got ? 'on' : '' }))), el('span', `試練 ${got}/${g.trials.length}`)]) : null,
+  return el('button.rp-vline', { type: 'button', 'aria-label': `ステータスを開く(レベル${g.lv}・HP${v.hp}・MP${v.mp})`, onclick: () => (onOpen ? onOpen() : rpgSheet()) }, [
+    el('b.rp-vlv', [`Lv ${g.lv}`, up ? el('span.rp-up', 'UP') : null]), meter('HP', v.hp), meter('MP', v.mp),
   ]);
 }
 
@@ -185,7 +179,7 @@ const moveRow = (m, max) => el('div.rp-mv', [
 const TABS = Object.freeze([['trial', '今週の試練'], ['ability', 'アビリティ'], ['skill', 'スキル・魔法']]);
 let tab = 'trial', selAb = null; // シートを 閉じても 覚えておく(保存は しない)
 /** ステータスのシート(v0.102 で 組み直し): キャラクター → HP / MP(押すと 今日の動き)→ タブ(今週の試練 / アビリティ / スキル・魔法)→ 数字の 決まり */
-export function rpgSheet() {
+export function rpgSheet({ tabs = null, onClose = null } = {}) { // tabs(close) = いちばん上に置く切り替え(ステータス/話す/手帳。ui-buddy.openStatus が渡す)
   let open = false, pick = false; // open = 今日の動き・pick = 肩書きと アイコンを 替える所
   sheet((close) => {
    const body = el('div.rp-body');
@@ -264,6 +258,7 @@ export function rpgSheet() {
     const up = rpg.lvUpOn(g, x.n.date);
     const nodes = [
       el('div.rp-head', [el('h2', 'ステータス'), el('span.rp-tag', '試作'), el('span.grow'), el('button.btn.sm.ghost', { type: 'button', onclick: close }, '閉じる')]),
+      tabs ? tabs(close) : null,
       el('div.rp-hero', [
         avUrl ? el('img.rp-av.photo', { src: avUrl, alt: 'アイコン' }) : avatar({ job: who.job, mood: who.mood, title: who.title }, top && top.color),
         el('div.rp-who', [
@@ -302,7 +297,7 @@ export function rpgSheet() {
    avReady().then((u) => { if (u && body.isConnected) draw(); });
    draw();
    return [body];
-  }, null, { cls: 'rp-sheet' });
+  }, onClose, { cls: 'rp-sheet' });
 }
 
 /** 設定 › ステータス(試作) */

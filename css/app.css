@@ -2400,3 +2400,29 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 /* v0.107・F33: YouTube の サムネイル(.th-img) */
 .th-img{display:block;width:100%;height:auto;border-radius:10px;background:var(--bg)}
 .th-status{margin:0;text-align:center}
+/* v0.108: 時間の帯の色(実機FB「色合いを綺麗に」): これから使える時間=青から緑へのなだらかな色・予定=あたたかい橙・出る時刻〜予定=橙の斜線・過ぎた分は白く薄める・いまの位置=つまみ。
+   アシスタントの下のLvとHP/MP(.rp-vline)・シートの切り替え(.bd-tabs) */
+:root{--sb-a:#5b9bea;--sb-b:#7cc4e6;--sb-c:#9ddccb;--sb-busy:#f0a35e;--sb-lead1:#f6c69a;--sb-lead2:#fde9d6}
+@media (prefers-color-scheme:dark){:root{--sb-a:#4f86d0;--sb-b:#5fa9cc;--sb-c:#6fbfae;--sb-busy:#d98e4c;--sb-lead1:#a8743f;--sb-lead2:#5a4630}}
+.sb-track{height:16px;border-radius:8px;background:var(--bg);overflow:hidden}
+.sb-free{right:0;background:linear-gradient(90deg,var(--sb-a),var(--sb-b) 55%,var(--sb-c))}
+.sb-blk.busy{background:var(--sb-busy)}
+.sb-blk.lead{background:repeating-linear-gradient(135deg,var(--sb-lead1) 0 3px,var(--sb-lead2) 3px 6px)}
+.sb-past{left:0;background:var(--bg);opacity:.72}
+.sb-sep{width:2px;margin-left:-1px;background:var(--card);opacity:.9}
+.sb-now{width:4px;margin-left:-2px;background:var(--fg);border-radius:2px;box-shadow:0 0 0 2px var(--card)}
+.sb-mark.now.am{color:#e0933a}.sb-mark.now.pm{color:#e8a020}.sb-mark.now.night{color:#6a78d1}
+.sb-card.hot .sb-free{background:color-mix(in srgb,var(--on-accent) 55%,transparent)}
+.sb-card.hot .sb-past{background:var(--accent);opacity:.6}
+.sb-card.hot .sb-now{background:var(--on-accent);box-shadow:none}
+.sb-card.hot .sb-blk.busy{background:var(--on-accent)}
+.sb-card.hot .sb-blk.lead{background:repeating-linear-gradient(135deg,var(--on-accent) 0 3px,transparent 3px 6px)}
+.sb-card.hot .sb-mark.now.am,.sb-card.hot .sb-mark.now.pm,.sb-card.hot .sb-mark.now.night{color:var(--on-accent)}
+.rp-vline{--rp-hp:#d2553f;--rp-mp:#3f7fd2;--track:var(--bg);display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;width:100%;min-height:36px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font:inherit;text-align:left;padding:8px 2px 0;cursor:pointer}
+.rp-vline .rp-vlv{font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.rp-vline .rp-sm{display:grid;grid-template-columns:auto minmax(0,1fr) 26px;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.rp-vline .rp-sm b{color:var(--fg);font-size:11px}
+.rp-vline .rp-sm span:last-child{text-align:right;color:var(--fg);font-weight:600}
+.nx-card>.rp-vline:first-child{border-top:0;padding-top:0}
+.bd-tabs{margin:0 0 4px}
+.rp-body .bd-tabs{margin:0 0 10px}

@@ -92,14 +92,15 @@ export function stageBar(rerender) {
   else return null;
   const pct = (x) => `${x}%`;
   const track = el('div.sb-track', { 'aria-hidden': 'true' }, [
-    el('i.sb-past', { style: { width: pct(bar.now) } }),
+    el('i.sb-free', { style: { left: pct(bar.now) } }),
     ...bar.blocks.map((b) => el('i', { class: `sb-blk ${b.kind}`, style: { left: pct(b.l), width: pct(b.w) } })),
+    el('i.sb-past', { style: { width: pct(bar.now) } }),
     ...bar.marks.slice(1).map((m) => el('i.sb-sep', { style: { left: pct(m.l) } })),
     bar.now > 0 && bar.now < 100 ? el('i.sb-now', { style: { left: pct(bar.now) } }) : null,
   ].filter(Boolean));
   const marks = el('div.sb-marks', { 'aria-hidden': 'true' }, bar.marks.map((m) => {
     const st = v.stages.find((x) => x.id === m.id), b = v.dd.boss[m.id] || null, done = b && st ? bossDone(v, st).done : false;
-    return el('span', { class: `sb-mark ${m.state}`, style: { left: pct(m.l), width: pct(m.w) } }, [STAGE_ICON[m.id](), b ? el('span', { class: `sb-boss${done ? ' done' : ''}` }, done ? '✓' : next.glyphOf(bossName(b))) : null].filter(Boolean));
+    return el('span', { class: `sb-mark ${m.state} ${m.id}`, style: { left: pct(m.l), width: pct(m.w) } }, [STAGE_ICON[m.id](), b ? el('span', { class: `sb-boss${done ? ' done' : ''}` }, done ? '✓' : next.glyphOf(bossName(b))) : null].filter(Boolean));
   }));
   return el('button.sb-card', { type: 'button', class: `sb-card${hot ? ' hot' : ''}`, 'aria-label': `${big}。${sub}(今日のステージを開く)`, onclick: () => stageSheet(rerender) }, [
     el('span.sb-top', [el('b.sb-big', big), el('span.sb-sub', sub)]), track, marks,
