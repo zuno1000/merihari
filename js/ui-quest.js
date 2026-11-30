@@ -1,5 +1,5 @@
-// merihari ─ ui-quest.js: 連載小説(v0.56・F22。v0.57: 青空文庫の作品を読む。v0.61: 名前を「解読」から変え、紙の本のような明るい見た目に)の画面。計算は quest.js(純関数)。
-// 入口は 3 つだけ: questStrip(ホームの 1 行)・sectionQuest(設定の項目)・questSummary(設定の一覧の右側)。どれも FEATURES.QUEST が false なら何も出さない。
+// merihari ─ ui-quest.js: 連載小説(v0.56・F22。v0.57: 青空文庫の作品を読む。v0.61: 名前を「解読」から変え、紙の本のような明るい見た目に)の画面。計算はquest.js(純関数)。
+// 入口は3つだけ: questStrip(ホームの1行)・sectionQuest(設定の項目)・questSummary(設定の一覧の右側)。どれもFEATURES.QUESTがfalseなら何も出さない。
 // 新しい操作は足さない: いつものワンタップ記録(作業)がそのまま解読になる。読んだ印と音は端末ごと(local.quest = { seen, sound }・同期しない)。
 import { el, clear, sheet, toast, confirmSheet } from './ui.js';
 import * as store from './store.js';
@@ -18,7 +18,7 @@ const books = {}; // id → 読み込んだ本
 const loading = {};
 let shelf = null;
 const getJSON = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
-/** いま選んでいる本を読む(本ごとに 1 回・一度読めば SW の控えからオフラインでも出る) */
+/** いま選んでいる本を読む(本ごとに1回・一度読めばSWの控えからオフラインでも出る) */
 function loadStory() {
   const id = Q().book;
   if (books[id]) return Promise.resolve(books[id]);
@@ -39,14 +39,14 @@ function snapshot() {
   return { p, seen, unread: p.opened - seen, active: !!o && store.entryRole(S(), o).work };
 }
 
-/** 次の回まで あと何分の作業か(v0.82・「次はこれ」の ひとこと用)。まだ読み込んでいない・読み終えた・使っていない なら null */
+/** 次の回まであと何分の作業か(v0.82・「次はこれ」のひとこと用)。まだ読み込んでいない・読み終えた・使っていないならnull */
 export function questNeed() { if (!questOn() || !story()) return null; const s = snapshot(); return s.p.done ? null : { need: Math.ceil(s.p.need), text: '小説の続きが届きます' }; }
 
 const bar = (pct) => el('span.q-bar', { 'aria-hidden': 'true' }, el('i', { style: { width: `${Math.round(Math.max(0, Math.min(1, pct)) * 100)}%` } }));
 
 /**
- * ホームの 1 行(内訳の下・今日だけ): 「解読 68% ─ あと 4 分の作業で続き」。読んでいない断片があれば「続きが 3 件 読めます・読む ›」。
- * タップでシート。記録中は 20 秒ごとに文字と棒だけ更新する(画面から外れたら止まる)。
+ * ホームの1行(内訳の下・今日だけ): 「解読68% ─ あと4分の作業で続き」。読んでいない断片があれば「続きが3件読めます・読む ›」。
+ * タップでシート。記録中は20秒ごとに文字と棒だけ更新する(画面から外れたら止まる)。
  */
 export function questStrip() {
   if (!questOn()) return null;
@@ -70,7 +70,7 @@ export function questStrip() {
   return node;
 }
 
-/** 開いた合図の音(設定で有効にした端末だけ・音源ファイルは持たず Web Audio で作る) */
+/** 開いた合図の音(設定で有効にした端末だけ・音源ファイルは持たずWeb Audioで作る) */
 function chime() {
   if (!L().sound) return;
   try {
@@ -87,7 +87,7 @@ function chime() {
   } catch { /* 音が出せない端末では何もしない */ }
 }
 
-/** 断片 1 件。animate なら 1 文字ずつ出す(タップで全文・「視差効果を減らす」なら最初から全文) */
+/** 断片1件。animateなら1文字ずつ出す(タップで全文・「視差効果を減らす」なら最初から全文) */
 function fragmentView(st, f, animate) {
   const body = el('div.q-text');
   const node = el('article.q-frag', [el('p.q-head', [el('span.q-no', `${f.n + 1} / ${st.total}`), f.chTitle]), body]);
@@ -108,15 +108,15 @@ function nextView(st, s) {
   const segs = quest.mask(f.text, s.p.pct, f.n);
   return el('div.q-next', { class: `q-next${s.active ? ' active' : ''}` }, [
     el('p.q-head', [el('span.q-no', `${f.n + 1} / ${st.total}`), f.chTitle, el('span.q-lock', 'このあと')]),
-    el('p.q-mask', { 'aria-label': 'このあとの文(一部だけ読めます)' }, [...segs.map((x) => (x.hidden ? el('i', x.t) : x.t)), ' …']),
+    el('p.q-mask', { 'aria-label': 'このあとの文(一部だけ読めます)' }, [...segs.map((x) => (x.hidden ? el('i', x.t) : x.t)), '…']),
     el('div.q-prog', [bar(s.p.pct), el('span.q-pct', `${quest.pctLabel(s.p)}%`)]),
-    el('p.q-need', s.active ? `いま作業中。あと ${s.p.need} 分で読めます` : `あと ${s.p.need} 分の作業で読めます`),
+    el('p.q-need', s.active ? `いま作業中。あと${s.p.need}分で読めます` : `あと${s.p.need}分の作業で読めます`),
   ]);
 }
 
 /**
- * 解読のシート: 読んでいない断片から(無ければ最後に開いた断片)。‹ 前 / 次 › で開いた範囲を行き来できる。最後まで読むと 次の断片の伏せ字の先読み。
- * 1 文字ずつ出すのは、開いて最初の 1 件だけ(まとめて読むときに待たせない)。
+ * 解読のシート: 読んでいない断片から(無ければ最後に開いた断片)。‹前 / 次 › で開いた範囲を行き来できる。最後まで読むと次の断片の伏せ字の先読み。
+ * 1文字ずつ出すのは、開いて最初の1件だけ(まとめて読むときに待たせない)。
  */
 export function openQuest(onClose = null) {
   loadStory().then((st) => {
@@ -137,22 +137,22 @@ export function openQuest(onClose = null) {
       panel.append(...[
         el('p.q-kicker', '連載小説'),
         el('h2.q-book', st.title),
-        el('p.q-meta', `${st.author}・${s.p.opened} / ${s.p.total} まで届いています`),
+        el('p.q-meta', `${st.author}・${s.p.opened} / ${s.p.total}まで届いています`),
         fragmentView(st, f, animate),
         el('div.q-nav', [
-          el('button.q-step', { type: 'button', disabled: pos <= 0, 'aria-label': '前の断片', onclick: () => go(-1) }, '‹ 前'),
-          last ? el('span.q-here', '最新') : el('button.q-step.fwd', { type: 'button', onclick: () => go(1) }, `続きを読む(あと ${left} 件)›`),
+          el('button.q-step', { type: 'button', disabled: pos <= 0, 'aria-label': '前の断片', onclick: () => go(-1) }, '‹前'),
+          last ? el('span.q-here', '最新') : el('button.q-step.fwd', { type: 'button', onclick: () => go(1) }, `続きを読む(あと${left}件)›`),
         ]),
-        !last ? null : s.p.next ? nextView(st, s) : el('p.q-end', '最後まで読みました。設定 › 連載小説 で次の本を選べます。'),
-        el('details.q-credit', [el('summary', '出典'), el('p', [`${st.author}『${st.title}』`, st.card ? el('a', { href: st.card, target: '_blank', rel: 'noopener noreferrer' }, ' 青空文庫の図書カード') : ' 青空文庫']), st.credit ? el('p.q-credit-t', st.credit) : null]),
+        !last ? null : s.p.next ? nextView(st, s) : el('p.q-end', '最後まで読みました。設定 › 連載小説で次の本を選べます。'),
+        el('details.q-credit', [el('summary', '出典'), el('p', [`${st.author}『${st.title}』`, st.card ? el('a', { href: st.card, target: '_blank', rel: 'noopener noreferrer' }, '青空文庫の図書カード') : '青空文庫']), st.credit ? el('p.q-credit-t', st.credit) : null]),
       ].filter(Boolean));
       animate = false;
     };
-    close = sheet((c) => { close = c; draw(); return [panel, el('div.row.q-act', [el('span.muted.small.grow', `作業の記録 ${fmtMin(first.p.workMin)} ぶん読み進めました`), el('button.btn.primary', { type: 'button', onclick: () => close() }, '閉じる')])]; }, () => { if (onClose) onClose(); }, { cls: 'q-sheet' });
+    close = sheet((c) => { close = c; draw(); return [panel, el('div.row.q-act', [el('span.muted.small.grow', `作業の記録${fmtMin(first.p.workMin)}ぶん読み進めました`), el('button.btn.primary', { type: 'button', onclick: () => close() }, '閉じる')])]; }, () => { if (onClose) onClose(); }, { cls: 'q-sheet' });
   }).catch(() => toast('本を読み込めませんでした(初回は通信が要ります)'));
 }
 
-/** いまの進み(アシスタント F24 が読む): { need, unread, done }。無効・読めないときは null */
+/** いまの進み(アシスタントF24が読む): { need, unread, done }。無効・読めないときはnull */
 export function questStatus() { if (!questOn()) return Promise.resolve(null); return loadStory().then(() => { const s = snapshot(); return { need: s.p.need, unread: s.unread, done: s.p.done }; }).catch(() => null); }
 
 /** 設定の一覧の右側 */
@@ -166,22 +166,22 @@ export function sectionQuest(rerender) {
   const today = () => effectiveDay(s, dateKey(), minuteOfDay()).date;
   const restart = (book) => { L().seen = 0; store.saveLocal(); save({ ...q, book, since: today() }); };
   const state = el('p.muted.small', '');
-  loadStory().then((st) => { if (!state.isConnected) return; const x = snapshot(); state.textContent = `いま: ${st.author}『${st.title}』 ${x.p.opened} / ${x.p.total} まで・${quest.sinceOf(q)} からの作業 ${fmtMin(x.p.workMin)}${x.p.next ? `・続きまで あと ${x.p.need} 分` : ''}`; }).catch(() => { state.textContent = '本を読み込めませんでした(初回は通信が要ります)。'; });
+  loadStory().then((st) => { if (!state.isConnected) return; const x = snapshot(); state.textContent = `いま: ${st.author}『${st.title}』${x.p.opened} / ${x.p.total}まで・${quest.sinceOf(q)}からの作業${fmtMin(x.p.workMin)}${x.p.next ? `・続きまであと${x.p.need}分` : ''}`; }).catch(() => { state.textContent = '本を読み込めませんでした(初回は通信が要ります)。'; });
   const list = el('div.list');
   loadShelf().then((bs) => {
     if (!list.isConnected) return;
     for (const b of bs) {
       const on = b.id === q.book;
-      list.append(el('button.srow', { type: 'button', class: `srow${on ? ' on' : ''}`, 'aria-pressed': on ? 'true' : 'false', onclick: () => { if (on) return; confirmSheet(`『${b.title}』に替えますか?`, 'いまの本の進みは 0 に戻り、今日からの作業で数え直します(記録そのものは変わりません・両方の端末に効きます)。', '替える', () => { restart(b.id); toast(`『${b.title}』を始めます`); }); } }, [
+      list.append(el('button.srow', { type: 'button', class: `srow${on ? ' on' : ''}`, 'aria-pressed': on ? 'true' : 'false', onclick: () => { if (on) return; confirmSheet(`『${b.title}』に替えますか?`, 'いまの本の進みは0に戻り、今日からの作業で数え直します(記録そのものは変わりません・両方の端末に効きます)。', '替える', () => { restart(b.id); toast(`『${b.title}』を始めます`); }); } }, [
         el('span.slabel', `${on ? '✓ ' : ''}${b.title}`),
-        el('span.sval', `${b.author}・${b.genre || ''}・${b.total} 件(作業 約 ${Math.round((b.total * (b.cost || 10)) / 60)} 時間)`),
+        el('span.sval', `${b.author}・${b.genre || ''}・${b.total}件(作業約${Math.round((b.total * (b.cost || 10)) / 60)}時間)`),
       ]));
     }
   }).catch(() => { list.append(el('p.muted.small', '本棚を読み込めませんでした。')); });
   return el('section.card', [
     el('h2', '連載小説'),
-    el('p.muted.small', '作業として記録した時間のぶんだけ、小説の続きが届きます。いつもの記録のほかに操作は要りません。10 分ぶんの作業で 1 回分(300〜400 字)が届き、その次の回は 20% 進んだ状態から始まります。作業しない日に減るものはありません。ピースの図録とは作業時間を分け合いません(同じ 1 分が両方に数えられます)。'),
-    el('label.row.field', [el('input', { type: 'checkbox', checked: q.enabled, onchange: (e) => save({ ...q, enabled: e.target.checked }) }), el('span', 'ホームに小説の 1 行を出す')]),
+    el('p.muted.small', '作業として記録した時間のぶんだけ、小説の続きが届きます。いつもの記録のほかに操作は要りません。10分ぶんの作業で1回分(300〜400字)が届き、その次の回は20% 進んだ状態から始まります。作業しない日に減るものはありません。ピースの図録とは作業時間を分け合いません(同じ1分が両方に数えられます)。'),
+    el('label.row.field', [el('input', { type: 'checkbox', checked: q.enabled, onchange: (e) => save({ ...q, enabled: e.target.checked }) }), el('span', 'ホームに小説の1行を出す')]),
     el('label.row.field', [el('input', { type: 'checkbox', checked: !!L().sound, onchange: (e) => { L().sound = e.target.checked; store.saveLocal(); if (e.target.checked) chime(); } }), el('span', '続きが届いたときに音を鳴らす(この端末だけ)')]),
     state,
     el('div.row', [

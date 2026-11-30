@@ -1,5 +1,5 @@
-// merihari ─ photos.js: 写真の保存(v0.51・F19)。端末の IndexedDB(merihari-photos / photos・key=記録の id・値=縮小した JPEG の Blob)。同期しない(Drive には送らない・F19-3 ユーザー選択 2026-11-11)。
-// 縮小: 長辺 640px・JPEG 0.8(1 枚 50〜100KB)。IndexedDB が無い / 失敗したときは throw(呼ぶ側がトーストで伝える)。
+// merihari ─ photos.js: 写真の保存(v0.51・F19)。端末のIndexedDB(merihari-photos / photos・key=記録のid・値=縮小したJPEGのBlob)。同期しない(Driveには送らない・F19-3ユーザー選択2026-11-11)。
+// 縮小: 長辺640px・JPEG 0.8(1枚50〜100KB)。IndexedDBが無い / 失敗したときはthrow(呼ぶ側がトーストで伝える)。
 export const DB_NAME = 'merihari-photos', STORE = 'photos', MAX_EDGE = 640, QUALITY = 0.8;
 
 function open() {
@@ -25,7 +25,7 @@ function tx(mode, fn) {
 export const putPhoto = (id, blob) => tx('readwrite', (st) => st.put(blob, id));
 export const getPhoto = (id) => tx('readonly', (st) => st.get(id)).then((b) => (b instanceof Blob ? b : null)).catch(() => null);
 export const delPhoto = (id) => tx('readwrite', (st) => st.delete(id)).catch(() => {});
-/** ファイル(画像)を縮小した JPEG の Blob に。向きはブラウザの createImageBitmap(imageOrientation: from-image)に任せる */
+/** ファイル(画像)を縮小したJPEGのBlobに。向きはブラウザのcreateImageBitmap(imageOrientation: from-image)に任せる */
 export async function shrink(file, maxEdge = MAX_EDGE, quality = QUALITY) {
   if (!file || !/^image\//.test(file.type || '')) throw new Error('画像を選んでください');
   let bmp;

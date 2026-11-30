@@ -1,7 +1,7 @@
-// merihari ─ calendar.js: カレンダー(v0.27・F14・案 A)の純関数。手帳のマンスリー / ウィークリーの「升目」の材料を作る。描画は ui-today(カレンダータブ)。
-// 升目 1 つ= { key, inMonth, future, today, work(作業の分), logged(記録の分), mood(日記の気分|null), plans(置いた予定の数), deadlines([タスク名]) }。
-// 文字は入れない(スマホの 390px で 7 列だと読めない)。棒(作業の合計)・色(気分)・点(予定)・三角(期限)の 4 つだけ。
-// 「期限までの空き」は計算しない(ユーザー決定 2026-10-28: 自分で見て確かめられればよい)。
+// merihari ─ calendar.js: カレンダー(v0.27・F14・案A)の純関数。手帳のマンスリー / ウィークリーの「升目」の材料を作る。描画はui-today(カレンダータブ)。
+// 升目1つ= { key, inMonth, future, today, work(作業の分), logged(記録の分), mood(日記の気分|null), plans(置いた予定の数), deadlines([タスク名]) }。
+// 文字は入れない(スマホの390pxで7列だと読めない)。棒(作業の合計)・色(気分)・点(予定)・三角(期限)の4つだけ。
+// 「期限までの空き」は計算しない(ユーザー決定2026-10-28: 自分で見て確かめられればよい)。
 import { addDays, weekday, hm } from './time.js';
 import { entryRole } from './store.js';
 
@@ -21,7 +21,7 @@ export function dayTotals(entries, settings, from, to) {
   return out;
 }
 
-/** 期限のあるタスク(未完了・やりたい / メモ / 繰り返し以外)を 日付 → [名前] に。純関数 */
+/** 期限のあるタスク(未完了・やりたい / メモ / 繰り返し以外)を日付 → [名前]に。純関数 */
 export function deadlinesByDate(tasks, from, to) {
   const out = {};
   for (const t of Object.values(tasks || {})) {
@@ -33,7 +33,7 @@ export function deadlinesByDate(tasks, from, to) {
   return out;
 }
 
-/** 置いた予定(F12)の数を 日付 → n に。純関数 */
+/** 置いた予定(F12)の数を日付 → nに。純関数 */
 export function plansByDate(blocks, from, to) {
   const out = {};
   for (const b of Object.values(blocks || {})) {
@@ -65,7 +65,7 @@ function cellsBetween(start, end, { today, entries, settings, diary, planBlocks,
   return { cells, maxWork };
 }
 
-/** 月の升目(月曜始まり・5〜6 週)。{ weeks: [[cell×7]…], maxWork, first, last }。純関数 */
+/** 月の升目(月曜始まり・5〜6週)。{ weeks: [[cell×7]…], maxWork, first, last }。純関数 */
 export function monthCells({ ym, today = null, entries = {}, settings = null, diary = {}, planBlocks = {}, tasks = {} }) {
   const [y, m] = ym.split('-').map(Number);
   const first = `${ym}-01`;
@@ -78,14 +78,14 @@ export function monthCells({ ym, today = null, entries = {}, settings = null, di
   return { weeks, maxWork, first, last };
 }
 
-/** 週の帯(date を含む月曜始まりの 7 日)。{ cells, maxWork, start, end }。純関数 */
+/** 週の帯(dateを含む月曜始まりの7日)。{ cells, maxWork, start, end }。純関数 */
 export function weekCells({ date, today = null, entries = {}, settings = null, diary = {}, planBlocks = {}, tasks = {} }) {
   const start = weekStart(date), end = addDays(start, 6);
   const { cells, maxWork } = cellsBetween(start, end, { today, entries, settings, diary, planBlocks, tasks });
   return { cells, maxWork, start, end };
 }
 
-/** 升目の棒の高さ(px): その月(週)でいちばん多い日を max に。最低 60 分を分母にして、少ない月でも棒が伸びすぎない */
+/** 升目の棒の高さ(px): その月(週)でいちばん多い日をmaxに。最低60分を分母にして、少ない月でも棒が伸びすぎない */
 export function barHeight(work, maxWork, maxPx = 16) {
   if (!work) return 0;
   return Math.max(3, Math.round((work / Math.max(60, maxWork)) * maxPx));

@@ -1,14 +1,14 @@
-// merihari ─ weather.js: 天気と服装(v0.29・F15・任意機能)。Open-Meteo(無料・キー不要・HTTPS)。設定 › 天気 で地域を登録した人だけ。
-// 仕様書 §2 の注(外部依存は GIS だけ、の例外): 既定は無効・失敗や遅延では何も出さない(起動を待たせない)・応答は数値と既知の天気コードだけを取り出す・文字は textContent で描く。
-// 純関数(weatherLabel / parseForecast / clothing / isFresh / parsePlaces / normalizeRegion)はテストから M.weather で検証する。取得は fetchForecast / searchPlace(4 秒で打ち切り・応答は 200KB まで)。
+// merihari ─ weather.js: 天気と服装(v0.29・F15・任意機能)。Open-Meteo(無料・キー不要・HTTPS)。設定 › 天気で地域を登録した人だけ。
+// 仕様書§2の注(外部依存はGISだけ、の例外): 既定は無効・失敗や遅延では何も出さない(起動を待たせない)・応答は数値と既知の天気コードだけを取り出す・文字はtextContentで描く。
+// 純関数(weatherLabel / parseForecast / clothing / isFresh / parsePlaces / normalizeRegion)はテストからM.weatherで検証する。取得はfetchForecast / searchPlace(4秒で打ち切り・応答は200KBまで)。
 export const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 export const GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
-export const TTL_MS = 60 * 60000;   // 取得した天気を端末に置く時間(1 時間)
+export const TTL_MS = 60 * 60000;   // 取得した天気を端末に置く時間(1時間)
 export const MAX_REGIONS = 5;
 const FETCH_MS = 4000;
 const MAX_BYTES = 200000;
 
-/** WMO の天気コード → 日本語(既知のものだけ。知らない code は null) */
+/** WMOの天気コード → 日本語(既知のものだけ。知らないcodeはnull) */
 const CODES = [
   [[0], '快晴'], [[1], '晴れ'], [[2], '晴れ時々くもり'], [[3], 'くもり'], [[45, 48], '霧'],
   [[51, 53, 55, 56, 57], '霧雨'], [[61, 63, 65, 66, 67], '雨'], [[71, 73, 75, 77], '雪'],
@@ -19,7 +19,7 @@ export function weatherLabel(code) {
   const hit = CODES.find(([ids]) => ids.includes(code));
   return hit ? hit[1] : null;
 }
-/** 天気コード → 絵の種類(v0.29.1・ホームの印とシートの大きな絵): sun / partly / cloud / fog / rain / snow / thunder。知らない・無いコードは 'none' */
+/** 天気コード → 絵の種類(v0.29.1・ホームの印とシートの大きな絵): sun / partly / cloud / fog / rain / snow / thunder。知らない・無いコードは'none' */
 export function iconKey(code) {
   if (!Number.isInteger(code)) return 'none';
   if (code === 0 || code === 1) return 'sun';
@@ -33,8 +33,8 @@ export function iconKey(code) {
 }
 const num = (v, min, max) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
 /**
- * 予報の応答から今日の分だけを数値で取り出す(純関数): daily.weather_code / temperature_2m_max / temperature_2m_min / precipitation_probability_max の [0]。
- * 文字列や範囲外は捨てる(数値以外は信用しない)。4 つとも無ければ null
+ * 予報の応答から今日の分だけを数値で取り出す(純関数): daily.weather_code / temperature_2m_max / temperature_2m_min / precipitation_probability_maxの[0]。
+ * 文字列や範囲外は捨てる(数値以外は信用しない)。4つとも無ければnull
  */
 export function parseForecast(json) {
   const d = json && typeof json === 'object' && json.daily && typeof json.daily === 'object' && !Array.isArray(json.daily) ? json.daily : null;
@@ -48,9 +48,9 @@ export function parseForecast(json) {
   };
   const today = day(0);
   if (!today) return null;
-  return { ...today, tomorrow: day(1) }; // v0.29.2: 翌日の予報(無ければ null)
+  return { ...today, tomorrow: day(1) }; // v0.29.2: 翌日の予報(無ければnull)
 }
-/** 服装の一言(ルールベース・純関数): 最高気温のしきい値+朝晩の差+降水確率。材料が無ければ '' */
+/** 服装の一言(ルールベース・純関数): 最高気温のしきい値+朝晩の差+降水確率。材料が無ければ'' */
 export function clothing({ tmax = null, tmin = null, pop = null } = {}) {
   const parts = [];
   if (tmax != null) {
@@ -65,23 +65,23 @@ export function clothing({ tmax = null, tmin = null, pop = null } = {}) {
   if (pop != null) { if (pop >= 50) parts.push('傘'); else if (pop >= 30) parts.push('折りたたみ傘'); }
   return parts.join('・');
 }
-/** 傘(v0.47・実機要望「傘が必要なことを分かりやすく」): 降水確率 ≥50 は 'umbrella'(傘)・≥30 は 'folding'(折りたたみ傘)・それ未満や不明は null。clothing と同じしきい値。純関数 */
+/** 傘(v0.47・実機要望「傘が必要なことを分かりやすく」): 降水確率≥50は'umbrella'(傘)・≥30は'folding'(折りたたみ傘)・それ未満や不明はnull。clothingと同じしきい値。純関数 */
 export function umbrella(d) {
   const pop = d && typeof d.pop === 'number' && Number.isFinite(d.pop) ? d.pop : null;
   if (pop == null) return null;
   return pop >= 50 ? 'umbrella' : pop >= 30 ? 'folding' : null;
 }
-/** ホームの 1 行の本文(純関数): 「晴れ 18° / 9°・降水 20%」。無い材料は省く */
+/** ホームの1行の本文(純関数): 「晴れ18° / 9°・降水20%」。無い材料は省く */
 export function lineText(d) {
   if (!d) return '';
   const t = d.tmax != null || d.tmin != null ? `${d.tmax != null ? d.tmax : '–'}° / ${d.tmin != null ? d.tmin : '–'}°` : '';
-  return [d.label, t, d.pop != null ? `降水 ${d.pop}%` : ''].filter(Boolean).join('・');
+  return [d.label, t, d.pop != null ? `降水${d.pop}%` : ''].filter(Boolean).join('・');
 }
-/** 端末の控え { at, data } がまだ新しいか(1 時間) */
+/** 端末の控え{ at, data }がまだ新しいか(1時間) */
 export function isFresh(entry, now, ttl = TTL_MS) {
   return !!entry && typeof entry.at === 'number' && Number.isFinite(entry.at) && now - entry.at >= 0 && now - entry.at < ttl && !!entry.data;
 }
-/** 地域 1 つを正規化(純関数): name 40 字・緯度 -90〜90・経度 -180〜180(小数 4 桁)。壊れていれば null。id は英数 40 字まで(無ければ null) */
+/** 地域1つを正規化(純関数): name 40字・緯度 -90〜90・経度 -180〜180(小数4桁)。壊れていればnull。idは英数40字まで(無ければnull) */
 export function normalizeRegion(r) {
   if (!r || typeof r !== 'object') return null;
   const name = typeof r.name === 'string' ? r.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
@@ -90,7 +90,7 @@ export function normalizeRegion(r) {
   const r4 = (x) => Math.round(x * 10000) / 10000;
   return { id: typeof r.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(r.id) ? r.id : null, name, lat: r4(lat), lon: r4(lon) };
 }
-/** 地名検索の応答(results[]: name / admin1 / country / latitude / longitude)→ 地域の候補(8 件まで)。純関数 */
+/** 地名検索の応答(results[]: name / admin1 / country / latitude / longitude)→ 地域の候補(8件まで)。純関数 */
 export function parsePlaces(json) {
   const list = json && typeof json === 'object' && Array.isArray(json.results) ? json.results : [];
   return list.slice(0, 8).map((x) => (x && typeof x === 'object' ? normalizeRegion({ name: [x.name, x.admin1, x.country].filter((s) => typeof s === 'string' && s.trim()).join('・'), lat: x.latitude, lon: x.longitude }) : null)).filter(Boolean);
@@ -112,10 +112,10 @@ export async function fetchForecast(lat, lon) {
   const u = new URL(FORECAST_URL);
   u.searchParams.set('latitude', String(lat)); u.searchParams.set('longitude', String(lon));
   u.searchParams.set('daily', 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max');
-  u.searchParams.set('timezone', 'auto'); u.searchParams.set('forecast_days', '2'); // v0.29.2: 今日と あす
+  u.searchParams.set('timezone', 'auto'); u.searchParams.set('forecast_days', '2'); // v0.29.2: 今日とあす
   return parseForecast(await getJSON(u.toString()));
 }
-/** 地名で検索(設定 › 天気)。候補は parsePlaces で正規化したものだけ */
+/** 地名で検索(設定 › 天気)。候補はparsePlacesで正規化したものだけ */
 export async function searchPlace(name) {
   const q = String(name || '').trim().slice(0, 60);
   if (!q) return [];

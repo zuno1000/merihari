@@ -1,21 +1,21 @@
-// merihari ─ ui-money.js: 「お金」画面(v0.19・F10・§4.5)。v0.30(実機 FB「他のタブと同じ UI に・支出は日ごとに登録・管理」・F10-9):
-// 上段はホーム・カレンダー・ふり返りと同じ(左上のカレンダーの印・‹ 日付 ›・「今日」・右上の貯金箱)。
-// 上から: 1 行の入力(¥ 金額・いま。触れるとチップが広がる・v0.35)→ その日の支出(大きく)+ その日の一覧(タップで直す)→ 月のまとめ(予算・内訳の円・日ごとの合計(タップでその場で内訳)・月ごとの推移)。
-// v0.35(実機 FB「内訳が増えるほど足しにくくならないか」・案 F): 入力は日付の直下の 1 行(¥ 金額・いま)に縮め、金額欄に触れたときだけ メモとカテゴリのチップが下に広がる(外をタップして空なら畳む)。2 タップはそのまま・場所は常に同じ・内訳は支出のすぐ下。
-// v0.33(実機 FB「日毎の内訳を見ようとするとその日に遷移するが見にくい。支出と内訳の間に入力欄があって視線が誘導されない。下から上への移動が毎回挟まる」):
-//   ①並びを 支出 → 内訳(その日の一覧)→ 入力 に(数字を見てから足す)。②月のまとめの「日ごと」はタップでその場で内訳が開く(アコーディオン・1 日ずつ・遷移しない)。内訳の行のタップで直せ、「◯/◯ を開く ›」で上段をその日に。
-// v0.47(ユーザー要望・F10-10 定期): サブスクの支払日・支払いサービス・金額と、給料日・振込先を「定期」として持つ(data.recurring・同期)。右上の ⟳ で管理。
-//   自動では記録しない(二重・金額のずれ)。支払日 / 給料日の当日は、その日の一覧の上に「◯◯ ¥… を記録」のチップが出て 1 タップで記録(recurringId で紐づく・記録済みは消える)。
-//   v0.47.1(ユーザー質問「給料は毎回金額を直してから記録できる?」): チップの長押し(PC は右クリック)で金額を直してから記録(給料・変動する支払い)。タップは登録した金額のまま。記録したあとは一覧の行から直せる。月のまとめに「今月の定期」(日付順・済 ✓・過ぎた日は薄く)と 1 か月の合計。
-// 支出の時刻はタイムラインの記録に紐づく(その時間に何をしていたか)。タイムラインのブロックに ¥ の印、レポート「今日」に支出の行。
+// merihari ─ ui-money.js: 「お金」画面(v0.19・F10・§4.5)。v0.30(実機FB「他のタブと同じUIに・支出は日ごとに登録・管理」・F10-9):
+// 上段はホーム・カレンダー・ふり返りと同じ(左上のカレンダーの印・‹日付 ›・「今日」・右上の貯金箱)。
+// 上から: 1行の入力(¥金額・いま。触れるとチップが広がる・v0.35)→ その日の支出(大きく)+ その日の一覧(タップで直す)→ 月のまとめ(予算・内訳の円・日ごとの合計(タップでその場で内訳)・月ごとの推移)。
+// v0.35(実機FB「内訳が増えるほど足しにくくならないか」・案F): 入力は日付の直下の1行(¥金額・いま)に縮め、金額欄に触れたときだけメモとカテゴリのチップが下に広がる(外をタップして空なら畳む)。2タップはそのまま・場所は常に同じ・内訳は支出のすぐ下。
+// v0.33(実機FB「日毎の内訳を見ようとするとその日に遷移するが見にくい。支出と内訳の間に入力欄があって視線が誘導されない。下から上への移動が毎回挟まる」):
+//   ①並びを支出 → 内訳(その日の一覧)→ 入力に(数字を見てから足す)。②月のまとめの「日ごと」はタップでその場で内訳が開く(アコーディオン・1日ずつ・遷移しない)。内訳の行のタップで直せ、「◯/◯を開く ›」で上段をその日に。
+// v0.47(ユーザー要望・F10-10定期): サブスクの支払日・支払いサービス・金額と、給料日・振込先を「定期」として持つ(data.recurring・同期)。右上の⟳で管理。
+//   自動では記録しない(二重・金額のずれ)。支払日 / 給料日の当日は、その日の一覧の上に「◯◯ ¥…を記録」のチップが出て1タップで記録(recurringIdで紐づく・記録済みは消える)。
+//   v0.47.1(ユーザー質問「給料は毎回金額を直してから記録できる?」): チップの長押し(PCは右クリック)で金額を直してから記録(給料・変動する支払い)。タップは登録した金額のまま。記録したあとは一覧の行から直せる。月のまとめに「今月の定期」(日付順・済 ✓・過ぎた日は薄く)と1か月の合計。
+// 支出の時刻はタイムラインの記録に紐づく(その時間に何をしていたか)。タイムラインのブロックに¥の印、レポート「今日」に支出の行。
 import { el, clear, toast, sheet, confirmSheet, timeField, svg } from './ui.js';
 import * as store from './store.js';
 import * as money from './money.js';
 import * as sync from './sync.js';
 import { displayColor } from './palette.js';
-import { headBar, dateNav, calButton, calendarSheet } from './ui-today.js'; // v0.30: 上の 1 行と月のカレンダーはホームと共通(循環 import だが呼ぶのは描画時だけ)
+import { headBar, dateNav, calButton, calendarSheet } from './ui-today.js'; // v0.30: 上の1行と月のカレンダーはホームと共通(循環importだが呼ぶのは描画時だけ)
 import { dateKey, minuteOfDay, mm, fmtMD, addDays, DAY_JA, weekday } from './time.js';
-import { drinksButton, renderDrinks } from './ui-drinks.js'; // v0.51・F19: 飲んだもの(右上のカップ → 1 画面はさむ)
+import { drinksButton, renderDrinks } from './ui-drinks.js'; // v0.51・F19: 飲んだもの(右上のカップ → 1画面はさむ)
 
 const S = () => store.state.data.settings;
 const E = () => store.state.data.entries;
@@ -33,7 +33,7 @@ export function renderMoney(view, ctx, dateArg = null) {
   clear(view);
   ctx.setTick(null);
   if (!store.state.data.meta.setupAt) { view.append(el('section.hero', [el('h1', 'まず設定を済ませましょう'), el('div.row', el('button.btn.primary.grow', { type: 'button', onclick: () => ctx.go('settings') }, '設定をはじめる'))])); return; }
-  if (dateArg === 'drinks') return renderDrinks(view, ctx); // v0.51・F19: 飲んだもの(タスクの区分の画面と同じく 1 画面はさむ・‹ お金 で戻る)
+  if (dateArg === 'drinks') return renderDrinks(view, ctx); // v0.51・F19: 飲んだもの(タスクの区分の画面と同じく1画面はさむ・‹お金で戻る)
   const today = dateKey(); // お金は暦日(1日の切れ目は使わない: 財布の日付と合わせる)
   const date = typeof dateArg === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateArg) && dateArg < today ? dateArg : today;
   const isToday = date === today;
@@ -45,7 +45,7 @@ export function renderMoney(view, ctx, dateArg = null) {
   const bs = money.budgetStatus(sum, S().budget?.monthMax, today);
   const avg = money.perDayAverage(sum, today);
 
-  // 上段(v0.30): 左上のカレンダー(ホームと同じ升目・過去の日だけ)と「今日」、中央に ‹ 日付 ›、右上に貯金箱(ほしいもの)
+  // 上段(v0.30): 左上のカレンダー(ホームと同じ升目・過去の日だけ)と「今日」、中央に‹日付 ›、右上に貯金箱(ほしいもの)
   const wantsN = Object.values(W()).filter((w) => w && !w.deletedAt && !w.doneAt).length;
   const piggy = el('button.btn.sm.ghost.gear.piggy', { type: 'button', 'aria-label': 'ほしいもの', title: 'ほしいもの', onclick: () => wantsSheet(today, money.summarize(M(), thisYM), rerender) }, [svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [svg('path', { d: 'M5 11a7 7 0 0 1 7-5h3a5 5 0 0 1 5 5v2a4 4 0 0 1-2 3.5V19a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H9v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-3.2A5 5 0 0 1 4 12H3v-2h1.3' }), svg('path', { d: 'M10 6V4.5a1.5 1.5 0 0 1 3 0V6' }), svg('circle', { cx: 16.5, cy: 11, r: .9, fill: 'currentColor', stroke: 'none' })]), wantsN ? el('span.undo-n', String(wantsN)) : null]);
   const head = headBar({
@@ -54,12 +54,12 @@ export function renderMoney(view, ctx, dateArg = null) {
     right: [drinksButton(ctx), el('button.btn.sm.ghost.gear.recur', { type: 'button', 'aria-label': '定期(サブスク・給料日)', title: '定期', onclick: () => recurringSheet(today, rerender) }, RECUR_ICON()), piggy], // v0.47: 定期は貯金箱の左。v0.51: 飲んだもの(カップ)はその左
   });
 
-  // その日(F10-9): 支出(大きく)・収入(あれば)・予算の残り(今日だけ)。下に 2 タップ入力と、その日の一覧
+  // その日(F10-9): 支出(大きく)・収入(あれば)・予算の残り(今日だけ)。下に2タップ入力と、その日の一覧
   const dayCard = el('section.card.mcard.mdaycard', [
-    el('div.row', { style: { alignItems: 'baseline', gap: '10px' } }, [el('span.kpi-label', isToday ? '今日の支出' : 'この日の支出'), el('b.kpi-value.big.yen', money.fmtYen(day.out)), day.in ? el('span.muted.small', `収入 ${money.fmtYen(day.in)}`) : null]),
+    el('div.row', { style: { alignItems: 'baseline', gap: '10px' } }, [el('span.kpi-label', isToday ? '今日の支出' : 'この日の支出'), el('b.kpi-value.big.yen', money.fmtYen(day.out)), day.in ? el('span.muted.small', `収入${money.fmtYen(day.in)}`) : null]),
     el('p.muted.small.mnet', bs
-      ? (bs.over ? `今月は予算を ${money.fmtYen(-bs.remaining)} 超えています` : `今月の残り ${money.fmtYen(bs.remaining)}${bs.perDay != null && isToday ? `・1日 ${money.fmtYen(bs.perDay)} まで(あと${bs.daysLeft}日)` : ''}`)
-      : `今月の支出 ${money.fmtYen(sum.out)}${sum.count ? `・1日平均 ${money.fmtYen(avg)}` : ''}`),
+      ? (bs.over ? `今月は予算を${money.fmtYen(-bs.remaining)}超えています` : `今月の残り${money.fmtYen(bs.remaining)}${bs.perDay != null && isToday ? `・1日${money.fmtYen(bs.perDay)}まで(あと${bs.daysLeft}日)` : ''}`)
+      : `今月の支出${money.fmtYen(sum.out)}${sum.count ? `・1日平均${money.fmtYen(avg)}` : ''}`),
   ]);
   const quick = quickInput(date, today, rerender);
   const row = (x) => el('button.srow.mrow', { type: 'button', onclick: () => editSheet(x, rerender) }, [
@@ -69,19 +69,19 @@ export function renderMoney(view, ctx, dateArg = null) {
     el('span.myen', { class: `myen${x.type === 'in' ? ' in' : ''}` }, (x.type === 'in' ? '+' : '') + money.fmtYen(x.amount)),
   ]);
   const dayList = day.items.length ? el('div.list.mday', day.items.map(row)) : el('p.muted.small.pad', isToday ? '今日はまだ記録がありません。' : 'この日の記録はありません。');
-  // v0.47(F10-10): その日が支払日 / 給料日の定期で、まだ記録していないもの → 1 タップで記録(時刻は 今日なら いま・過去の日は なし)
+  // v0.47(F10-10): その日が支払日 / 給料日の定期で、まだ記録していないもの → 1タップで記録(時刻は今日ならいま・過去の日はなし)
   const due = money.recurringDue(R(), M(), date);
   const recordDue = (r, yen) => {
     const t = isToday ? mm(minuteOfDay()) : null;
     saveItem({ id: store.uid(), date, time: t, amount: yen, type: r.type === 'in' ? 'in' : 'out', categoryId: r.categoryId, note: r.name, entryId: money.linkEntry(E(), date, t, minuteOfDay()), recurringId: r.id, updatedAt: null, deletedAt: null });
     toast(`${r.name}${r.type === 'in' ? ' +' : ' '}${money.fmtYen(yen)}を記録しました(行をタップで直せます)`); rerender();
   };
-  // v0.47.1: 長押し(PC は右クリック)で金額を直してから記録(給料など)。タップは登録した金額のまま
+  // v0.47.1: 長押し(PCは右クリック)で金額を直してから記録(給料など)。タップは登録した金額のまま
   const adjustSheet = (r) => {
     const amount = el('input.yenin', { type: 'text', inputmode: 'numeric', value: String(r.amount), 'aria-label': '金額(円)' });
     sheet((close) => [
-      el('h2', `${r.name} を記録`),
-      el('p.muted.small', `登録している金額は ${money.fmtYen(r.amount)}。今回の金額に直して記録できます(登録した金額は変わりません)。`),
+      el('h2', `${r.name}を記録`),
+      el('p.muted.small', `登録している金額は${money.fmtYen(r.amount)}。今回の金額に直して記録できます(登録した金額は変わりません)。`),
       el('div.row.yenrow', [el('span.yen-mark', '¥'), amount]),
       el('div.row', [el('button.btn', { type: 'button', onclick: close }, 'やめる'), el('button.btn.primary.grow', { type: 'button', onclick: () => { const yen = money.parseYen(amount.value); if (yen == null) { toast('金額を入れてください'); amount.focus(); return; } close(); recordDue(r, yen); } }, '記録する')]),
     ]);
@@ -89,20 +89,20 @@ export function renderMoney(view, ctx, dateArg = null) {
   };
   const dueChip = (r) => {
     let timer = null, pressed = false;
-    return el('button.chip.cat.rchip', { type: 'button', style: { '--c': mcatOf(r.categoryId).color }, 'aria-label': `${r.name} ${money.fmtYen(r.amount)} を記録(長押しで金額を直す)`, title: '長押しで金額を直してから記録',
+    return el('button.chip.cat.rchip', { type: 'button', style: { '--c': mcatOf(r.categoryId).color }, 'aria-label': `${r.name} ${money.fmtYen(r.amount)}を記録(長押しで金額を直す)`, title: '長押しで金額を直してから記録',
       onclick: () => { if (pressed) { pressed = false; return; } recordDue(r, r.amount); },
       oncontextmenu: (e) => { e.preventDefault(); adjustSheet(r); },
       onpointerdown: (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; clearTimeout(timer); timer = setTimeout(() => { pressed = true; adjustSheet(r); }, 500); },
       onpointerup: () => clearTimeout(timer), onpointercancel: () => clearTimeout(timer), onpointerleave: () => clearTimeout(timer),
-    }, [el('span.dot', { style: { background: mcatOf(r.categoryId).color }, 'aria-hidden': 'true' }), `${r.name} ${r.type === 'in' ? '+' : ''}${money.fmtYen(r.amount)} を記録`]);
+    }, [el('span.dot', { style: { background: mcatOf(r.categoryId).color }, 'aria-hidden': 'true' }), `${r.name} ${r.type === 'in' ? '+' : ''}${money.fmtYen(r.amount)}を記録`]);
   };
   const dueBox = due.length ? el('section.card.mcard.rdue', [
     el('p.muted.small.rdue-h', `${isToday ? '今日' : 'この日'}が支払日 / 給料日・長押しで金額を直して記録`),
     el('div.chips', due.map(dueChip)),
   ]) : null;
 
-  // 月のまとめ: ‹ 月 › ・支出(大きく)・収入と差し引き・資産・予算のメーター(または 1 日平均)・内訳の円・日ごとの合計(タップでその日へ)・推移
-  // v0.30.1(実機 FB「月を前後すると画面が上に飛ぶ」): ctx.go は先頭にスクロールするので、月の見出しが同じ位置に来るように戻す
+  // 月のまとめ: ‹月 › ・支出(大きく)・収入と差し引き・資産・予算のメーター(または1日平均)・内訳の円・日ごとの合計(タップでその日へ)・推移
+  // v0.30.1(実機FB「月を前後すると画面が上に飛ぶ」): ctx.goは先頭にスクロールするので、月の見出しが同じ位置に来るように戻す
   const jumpMonth = (n) => {
     const t = money.addMonths(ym, n); const last = money.monthRange(t).days; const k = `${t}-${String(Math.min(+date.slice(8, 10), last)).padStart(2, '0')}`;
     const top = monthHead.getBoundingClientRect().top;
@@ -132,12 +132,12 @@ export function renderMoney(view, ctx, dateArg = null) {
   const rows = Object.entries(sum.byCategory).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([id, yen]) => ({ id, yen }));
   const donut = rows.length ? yenDonut(rows, sum.out) : null;
   const groups = money.groupByDay(M(), sum.from, sum.to);
-  // v0.33: 日ごとの行はタップでその場に内訳(アコーディオン・開くのは 1 日ずつ・画面は動かない)。内訳の行をタップで直す。「◯/◯ を開く ›」で上段をその日に
+  // v0.33: 日ごとの行はタップでその場に内訳(アコーディオン・開くのは1日ずつ・画面は動かない)。内訳の行をタップで直す。「◯/◯を開く ›」で上段をその日に
   const panels = new Map();
   const toggleDay = (k) => { expandedDay = expandedDay === k ? null : k; for (const [d, x] of panels) { x.panel.hidden = d !== expandedDay; x.btn.classList.toggle('open', d === expandedDay); x.btn.setAttribute('aria-expanded', d === expandedDay ? 'true' : 'false'); } };
   const dayRows = groups.length ? el('div.list.mdays', groups.flatMap((g) => {
     const open = expandedDay === g.date;
-    const btn = el('button.srow.mdrow', { type: 'button', class: `srow mdrow${g.date === date ? ' cur' : ''}${open ? ' open' : ''}`, 'aria-expanded': open ? 'true' : 'false', 'aria-label': `${fmtMD(g.date)} の内訳`, onclick: () => toggleDay(g.date) }, [
+    const btn = el('button.srow.mdrow', { type: 'button', class: `srow mdrow${g.date === date ? ' cur' : ''}${open ? ' open' : ''}`, 'aria-expanded': open ? 'true' : 'false', 'aria-label': `${fmtMD(g.date)}の内訳`, onclick: () => toggleDay(g.date) }, [
       el('span.lbl', `${fmtMD(g.date)}(${DAY_JA[weekday(g.date)]})`),
       el('span.muted.small', `${g.items.length}件`),
       el('span.grow'),
@@ -146,12 +146,12 @@ export function renderMoney(view, ctx, dateArg = null) {
     ]);
     const panel = el('div.mdpanel', { hidden: !open }, [
       ...money.dayOf(M(), g.date).items.map(row),
-      g.date === date ? null : el('div.row.mdgo', el('button.btn.sm.ghost', { type: 'button', onclick: () => goDate(g.date) }, `${fmtMD(g.date)} を開く ›`)),
+      g.date === date ? null : el('div.row.mdgo', el('button.btn.sm.ghost', { type: 'button', onclick: () => goDate(g.date) }, `${fmtMD(g.date)}を開く ›`)),
     ].filter(Boolean));
     panels.set(g.date, { btn, panel });
     return [btn, panel];
   })) : null;
-  // v0.47(F10-10): 今月の定期(日付順)。記録済み(recurringId がその日にある)は ✓、過ぎた日は薄く。無ければ登録への 1 行
+  // v0.47(F10-10): 今月の定期(日付順)。記録済み(recurringIdがその日にある)は ✓、過ぎた日は薄く。無ければ登録への1行
   const recurList = money.recurringInMonth(R(), ym);
   const recMonthly = money.recurringMonthly(R());
   const recordedOn = new Set(Object.values(M()).filter((x) => x && !x.deletedAt && x.recurringId && x.date >= sum.from && x.date <= sum.to).map((x) => `${x.recurringId}:${x.date}`));
@@ -165,16 +165,16 @@ export function renderMoney(view, ctx, dateArg = null) {
         el('span.mname', [r.name, r.via ? el('span.muted.small', ` ${r.via}`) : null, done ? el('span.gok', ' ✓') : null]),
         el('span.myen', { class: `myen${r.type === 'in' ? ' in' : ''}` }, (r.type === 'in' ? '+' : '') + money.fmtYen(r.amount)),
       ]);
-    })) : el('p.muted.small.pad', 'サブスクの支払日や給料日を登録すると、ここに毎月の予定が並び、当日に 1 タップで記録できます。'),
-    recurList.length ? el('p.muted.small.mnet', `1 か月の定期: 支払い ${money.fmtYen(recMonthly.out)}${recMonthly.in ? `・収入 ${money.fmtYen(recMonthly.in)}` : ''}`) : null,
+    })) : el('p.muted.small.pad', 'サブスクの支払日や給料日を登録すると、ここに毎月の予定が並び、当日に1タップで記録できます。'),
+    recurList.length ? el('p.muted.small.mnet', `1か月の定期: 支払い${money.fmtYen(recMonthly.out)}${recMonthly.in ? `・収入${money.fmtYen(recMonthly.in)}` : ''}`) : null,
   ]);
   const trend = money.monthlyTrend(M(), ym, 6);
-  const trendBox = trend.some((t) => t.out > 0) ? el('details.rep-details', [el('summary.muted.small', '月ごとの推移'), monthBars(trend, ym), el('p.muted.small.center', `これまでの差し引き ${signed(money.netAll(M()).net)}(収入${money.fmtYen(money.netAll(M()).in)} − 支出${money.fmtYen(money.netAll(M()).out)})`)]) : null;
+  const trendBox = trend.some((t) => t.out > 0) ? el('details.rep-details', [el('summary.muted.small', '月ごとの推移'), monthBars(trend, ym), el('p.muted.small.center', `これまでの差し引き${signed(money.netAll(M()).net)}(収入${money.fmtYen(money.netAll(M()).in)} − 支出${money.fmtYen(money.netAll(M()).out)})`)]) : null;
   const monthSec = el('section.group.mmonth', [monthHead, summary, recurCard, donut, dayRows ? el('h3.help-h.dl-h', '日ごと(タップで内訳)') : null, dayRows, trendBox].filter(Boolean));
 
-  view.append(...[el('h1', 'お金'), head, quick, dayCard, dueBox, dayList, monthSec].filter(Boolean)); // null を渡すと "null" の文字が出る(v0.20修正)。v0.35(案 F): 日付 → 入力の 1 行 → 支出 → 一覧 → 月
+  view.append(...[el('h1', 'お金'), head, quick, dayCard, dueBox, dayList, monthSec].filter(Boolean)); // nullを渡すと"null"の文字が出る(v0.20修正)。v0.35(案F): 日付 → 入力の1行 → 支出 → 一覧 → 月
 }
-/** v0.33: 月のまとめの「日ごと」で開いている日(描き直しても保つ・1 日ずつ) */
+/** v0.33: 月のまとめの「日ごと」で開いている日(描き直しても保つ・1日ずつ) */
 let expandedDay = null;
 
 const W = () => (store.state.data.wants = store.state.data.wants || {});
@@ -197,7 +197,7 @@ function wantsSheet(today, sum, rerender) {
       const meta = [];
       if (w.targetDate) meta.push(`${fmtMD(w.targetDate)}まで${p.daysLeft != null ? (p.daysLeft < 0 ? '(過ぎています)' : `(あと${p.daysLeft}日)`) : ''}`);
       if (p.perMonth && p.daysLeft >= 0) meta.push(`月${money.fmtYen(p.perMonth)}ずつ`);
-      if (!w.doneAt && p.monthsAtPace != null) meta.push(`今月のペース(差し引き${money.fmtYen(monthlyNet)})なら ${p.monthsAtPace} か月`);
+      if (!w.doneAt && p.monthsAtPace != null) meta.push(`今月のペース(差し引き${money.fmtYen(monthlyNet)})なら${p.monthsAtPace}か月`);
       if (w.note) meta.push(w.note);
       return el('button.srow.wrow', { type: 'button', class: `srow wrow${w.doneAt ? ' done' : ''}`, onclick: () => editWantSheet(w, today, () => { draw(); rerender(); }) }, [
         el('span.gmain', [el('span.gname', [w.name, w.doneAt ? el('span.gok', ' ✓ 買った') : null]), el('span.gmeta', meta.join('・'))]),
@@ -207,7 +207,7 @@ function wantsSheet(today, sum, rerender) {
     body.append(...[
       el('section.group', [el('h2', open.length ? `ほしいもの${open.length}件・合計${money.fmtYen(total)}` : 'ほしいもの'), open.length ? el('div.list', open.map(row)) : el('p.muted.small.pad', 'まだありません。')]),
       done.length ? el('details.group', [el('summary.muted.small', `買ったもの(${done.length})`), el('div.list', done.slice(0, 20).map(row))]) : null,
-    ].filter(Boolean)); // v0.20.1: null を渡すと "null" の文字が出る
+    ].filter(Boolean)); // v0.20.1: nullを渡すと"null"の文字が出る
   };
   // 追加の欄
   const name = el('input.text', { type: 'text', placeholder: 'ほしいもの', maxlength: 100, autocomplete: 'off' });
@@ -254,7 +254,7 @@ function editWantSheet(w, today, rerender) {
 
 /**
  * 定期(v0.47・F10-10): サブスクの支払い(支払日・支払いサービス・金額)と給料(給料日・振込先・金額)。一覧(支払い → 収入)+追加の欄。行のタップで編集。
- * 自動で記録はしない(二重や金額のずれを避ける)。当日の 1 タップ記録は renderMoney の dueBox。
+ * 自動で記録はしない(二重や金額のずれを避ける)。当日の1タップ記録はrenderMoneyのdueBox。
  */
 function recurringSheet(today, rerender) {
   let close;
@@ -271,24 +271,24 @@ function recurringSheet(today, rerender) {
       el('span.myen', { class: `myen${r.type === 'in' ? ' in' : ''}` }, (r.type === 'in' ? '+' : '') + money.fmtYen(r.amount)),
     ]);
     body.append(...[
-      el('section.group', [el('h2', outs.length ? `毎月の支払い ${money.fmtYen(tot.out)}` : '毎月の支払い'), outs.length ? el('div.list', outs.map(row)) : el('p.muted.small.pad', 'サブスクや家賃など、毎月決まった日の支払い。')]),
-      el('section.group', [el('h2', ins.length ? `毎月の収入 ${money.fmtYen(tot.in)}` : '毎月の収入'), ins.length ? el('div.list', ins.map(row)) : el('p.muted.small.pad', '給料日と振込先。')]),
+      el('section.group', [el('h2', outs.length ? `毎月の支払い${money.fmtYen(tot.out)}` : '毎月の支払い'), outs.length ? el('div.list', outs.map(row)) : el('p.muted.small.pad', 'サブスクや家賃など、毎月決まった日の支払い。')]),
+      el('section.group', [el('h2', ins.length ? `毎月の収入${money.fmtYen(tot.in)}` : '毎月の収入'), ins.length ? el('div.list', ins.map(row)) : el('p.muted.small.pad', '給料日と振込先。')]),
     ]);
   };
   const form = recurringForm(null, (r) => { saveRecurring(r); draw(); rerender(); toast('登録しました'); });
   draw();
   close = sheet((c) => { close = c; return [
     el('h2', '定期(サブスク・給料日)'),
-    el('p.muted.small', '月末が支払日なら 31 日。自動では記録せず、当日に お金 の上に「記録」のチップが出ます。'),
+    el('p.muted.small', '月末が支払日なら31日。自動では記録せず、当日にお金の上に「記録」のチップが出ます。'),
     body,
     el('section.card.quick', form.node),
     el('div.row', el('button.btn.primary.grow', { type: 'button', onclick: () => close() }, '閉じる')),
   ]; });
 }
-/** 定期の入力欄(追加と編集で共通): 名前・¥ 金額・毎月 ◯ 日・支払い / 収入・支払いサービス(振込先)・カテゴリ。onSave(r) に揃えた 1 件を渡す */
+/** 定期の入力欄(追加と編集で共通): 名前・¥金額・毎月◯日・支払い / 収入・支払いサービス(振込先)・カテゴリ。onSave(r)に揃えた1件を渡す */
 function recurringForm(r, onSave) {
   let type = r?.type === 'in' ? 'in' : 'out', cid = r?.categoryId || null;
-  const name = el('input.text', { type: 'text', value: r?.name || '', placeholder: type === 'in' ? '給料' : 'Netflix・家賃 など', maxlength: 100, autocomplete: 'off' });
+  const name = el('input.text', { type: 'text', value: r?.name || '', placeholder: type === 'in' ? '給料' : 'Netflix・家賃など', maxlength: 100, autocomplete: 'off' });
   const amount = el('input.yenin.sm', { type: 'text', inputmode: 'numeric', value: r ? String(r.amount) : '', placeholder: '0', 'aria-label': '金額(円)' });
   const dayIn = el('input.text.rdayin', { type: 'number', inputmode: 'numeric', min: 1, max: 31, value: String(r?.day || 25), 'aria-label': '毎月の日' });
   const via = el('input.text', { type: 'text', value: r?.via || '', maxlength: 60, autocomplete: 'off' });
@@ -299,7 +299,7 @@ function recurringForm(r, onSave) {
     if (!cid || !cats.some((c) => c.id === cid)) cid = (cats.find((c) => c.id === (type === 'in' ? 'income' : 'fixed')) || cats[0])?.id || (type === 'in' ? 'income' : 'fixed');
     chips.append(...cats.map((c) => el('button.chip.sm2.cat', { type: 'button', class: `chip sm2 cat${c.id === cid ? ' on' : ''}`, style: { '--c': mcatOf(c.id).color }, onclick: (e) => { cid = c.id; chips.querySelectorAll('.chip').forEach((k) => k.classList.toggle('on', k === e.currentTarget)); } }, [el('span.dot', { style: { background: mcatOf(c.id).color } }), c.name])));
   };
-  const applyType = () => { via.placeholder = type === 'in' ? '振込先(◯◯銀行 など)' : '支払いサービス(クレカ・PayPay など)'; if (!r) name.placeholder = type === 'in' ? '給料' : 'Netflix・家賃 など'; drawChips(); };
+  const applyType = () => { via.placeholder = type === 'in' ? '振込先(◯◯銀行など)' : '支払いサービス(クレカ・PayPayなど)'; if (!r) name.placeholder = type === 'in' ? '給料' : 'Netflix・家賃など'; drawChips(); };
   const seg = el('div.seg', [['out', '支払い'], ['in', '収入(給料)']].map(([k, label]) => el('button', { type: 'button', class: k === type ? 'active' : '', onclick: (e) => { type = k; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === e.currentTarget)); applyType(); } }, label)));
   applyType();
   const submit = () => {
@@ -356,25 +356,25 @@ function quickInput(date, today, rerender) {
     const c = mcatOf(cid);
     const x = { id: store.uid(), date, time: t, amount: yen, type: c.income ? 'in' : 'out', categoryId: cid, note: note.value.trim(), entryId: money.linkEntry(E(), date, t, minuteOfDay()), updatedAt: null, deletedAt: null };
     saveItem(x);
-    toast(`${isToday ? '' : `${fmtMD(date)} に `}${c.name}${money.fmtYen(yen)}${x.entryId && entryName(x.entryId) ? `(${entryName(x.entryId)}の最中)` : ''}`);
+    toast(`${isToday ? '' : `${fmtMD(date)}に`}${c.name}${money.fmtYen(yen)}${x.entryId && entryName(x.entryId) ? `(${entryName(x.entryId)}の最中)` : ''}`);
     amount.value = ''; note.value = ''; auto = isToday; time = isToday ? mm(minuteOfDay()) : null; showWhen();
     rerender();
   };
   const chips = el('div.chips', { role: 'group', 'aria-label': 'カテゴリ' }, mcats().map((c) => el('button.chip.cat', { type: 'button', style: { '--c': mcatOf(c.id).color }, onclick: () => save(c.id) }, [el('span.dot', { style: { background: mcatOf(c.id).color }, 'aria-hidden': 'true' }), c.income ? `+ ${c.name}` : c.name])));
   amount.addEventListener('keydown', (e) => { if (e.key === 'Enter') { note.focus(); } });
-  // v0.35(案 F): ふだんは「¥ 金額・いま」の 1 行。金額欄に触れると メモとカテゴリのチップが下に広がり、外をタップして金額もメモも空なら畳む
+  // v0.35(案F): ふだんは「¥金額・いま」の1行。金額欄に触れるとメモとカテゴリのチップが下に広がり、外をタップして金額もメモも空なら畳む
   const more = el('div.mquick-more', { hidden: true }, [el('div.row.mnoterow', [note]), chips]);
   const box = el('section.card.quick.mquick.mquick-line', [el('div.row.yenrow', [el('span.yen-mark', '¥'), amount, whenBtn]), more]);
   const expand = (v) => { more.hidden = !v; box.classList.toggle('open', v); };
   amount.addEventListener('focus', () => expand(true));
   amount.addEventListener('input', () => expand(true));
-  amount.placeholder = isToday ? '0 ─ 今日の支出を足す' : `0 ─ ${fmtMD(date)} に足す`;
+  amount.placeholder = isToday ? '0 ─ 今日の支出を足す' : `0 ─ ${fmtMD(date)}に足す`;
   const outside = (e) => { if (!box.isConnected) { document.removeEventListener('pointerdown', outside); return; } if (!box.contains(e.target) && !amount.value.trim() && !note.value.trim()) expand(false); };
   document.addEventListener('pointerdown', outside);
   return box;
 }
 
-/** 時刻のシート(v0.30): いま(今日だけ)/ なし / 時計。日付は上段の ‹ › とカレンダーで選ぶ */
+/** 時刻のシート(v0.30): いま(今日だけ)/ なし / 時計。日付は上段の‹ › とカレンダーで選ぶ */
 function timeSheet({ time, isToday }, onpick) {
   let t = time, auto = false;
   const tf = timeField(t || '', { label: '時刻', emptyLabel: 'なし', allowEmpty: true, onchange: (v) => { t = v || null; auto = false; } });
@@ -447,7 +447,7 @@ function monthBars(trend, ym) {
   ])))]);
 }
 
-/** レポート「今日」用: その日の支出の1行(無ければ null) */
+/** レポート「今日」用: その日の支出の1行(無ければnull) */
 export function daySpendLine(date) {
   const items = Object.values(M()).filter((x) => x && !x.deletedAt && x.date === date && x.type !== 'in');
   if (!items.length) return null;

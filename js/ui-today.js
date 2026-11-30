@@ -1,6 +1,6 @@
-// merihari ─ ui-today.js: 「ホーム」と「カレンダー」(v0.27・案 A: 週の帯 / 月の升目 + その日のタイムライン。タブの id は 'timeline' のまま)の画面と、記録の共通操作。
+// merihari ─ ui-today.js: 「ホーム」と「カレンダー」(v0.27・案A: 週の帯 / 月の升目 + その日のタイムライン。タブのidは'timeline'のまま)の画面と、記録の共通操作。
 // v0.15: 理想スケジュール(時間割)を廃止。ホーム=今日の内訳(円)+「何をしていた?」+ 今日の目安。タイムライン=実績1レーン(カレンダーの予定は背景)。
-// 記録の入口は右下の「＋」(既定は「時刻を決めて」= 最後の記録の終わり〜いま をカテゴリのタップで記録。「いまから」はタイマー)。
+// 記録の入口は右下の「＋」(既定は「時刻を決めて」= 最後の記録の終わり〜いまをカテゴリのタップで記録。「いまから」はタイマー)。
 import { el, clear, toast, sheet, confirmSheet, timeField, clockSheet, svg, DAY_JA } from './ui.js';
 import * as store from './store.js';
 import * as log from './log.js';
@@ -14,18 +14,18 @@ import * as money from './money.js';
 import * as calendar from './calendar.js';
 import * as weather from './weather.js';
 import { bgmStrip, bgmTile } from './ui-bgm.js'; // v0.71: ♪ は「いま知りたいこと」のタイルに
-import { feedTile } from './ui-feed.js'; // v0.34・F17: キャッチアップ(v0.71: ホームは 新着の数のタイルだけ・中身は 一覧のシートと 日報)
-import { buddyHead, buddyActs, buddyOn, buddyName, bubble } from './ui-buddy.js'; // v0.62・F24: アシスタント(ホームに常駐する 1 行・FEATURES.BUDDY)
-import { artStrip } from './ui-art.js'; // v0.58・F23: 名画のピース(ホームの 1 行・FEATURES.ART)
+import { feedTile } from './ui-feed.js'; // v0.34・F17: キャッチアップ(v0.71: ホームは新着の数のタイルだけ・中身は一覧のシートと日報)
+import { buddyHead, buddyActs, buddyOn, buddyName, bubble } from './ui-buddy.js'; // v0.62・F24: アシスタント(ホームに常駐する1行・FEATURES.BUDDY)
+import { artStrip } from './ui-art.js'; // v0.58・F23: 名画のピース(ホームの1行・FEATURES.ART)
 import { questStrip } from './ui-quest.js';
 import { vocabTile } from './ui-vocab.js'; // v0.85・F27: 英単語のタイル
 import { sleepTile } from './ui-sleep.js'; // v0.83・F26: 睡眠のタイル
-import { rpgVitalsRow } from './ui-rpg.js'; // v0.102: タイルを やめて 帯に / v0.98・F30: ステータス(試作・今日のコンディション のタイル)
-import { jacketTile } from './ui-jacket.js'; // v0.97・F29: アルバムジャケット(今日のお楽しみ のタイル)
-import { drinkTile } from './ui-drinks.js'; // v0.84・F19-9: 今日の一杯 // v0.56・F22: 解読(ホームの 1 行・FEATURES.QUEST)
-import { homeRows as extRows } from './ui-ext.js'; // v0.96・F28: 外部のタスクリストの 今日の分
+import { rpgVitalsRow } from './ui-rpg.js'; // v0.102: タイルをやめて帯に / v0.98・F30: ステータス(試作・今日のコンディションのタイル)
+import { jacketTile } from './ui-jacket.js'; // v0.97・F29: アルバムジャケット(今日のお楽しみのタイル)
+import { drinkTile } from './ui-drinks.js'; // v0.84・F19-9: 今日の一杯 // v0.56・F22: 解読(ホームの1行・FEATURES.QUEST)
+import { homeRows as extRows } from './ui-ext.js'; // v0.96・F28: 外部のタスクリストの今日の分
 import { trainTile } from './ui-train.js'; // v0.50・F18: 次の電車(v0.71: 「いま知りたいこと」のタイル)
-import * as next from './next.js'; // v0.71: 作業の進み(progress)・候補(candidates・v0.95 からは「なにを やる?」のシートだけ)
+import * as next from './next.js'; // v0.71: 作業の進み(progress)・候補(candidates・v0.95からは「なにをやる?」のシートだけ)
 import { pomoOn, pomoCard, startSheet } from './ui-pomo.js';
 import { attentionItems } from './ui-settings.js';
 export { reportSheet };
@@ -39,23 +39,23 @@ const STALE_MIN = 180;
 import * as stage from './stage.js'; // v0.106・F32
 import { thumbTile } from './ui-thumb.js'; // v0.107・F33
 import { openStatus } from './ui-buddy.js'; // v0.108: アシスタントの顔 → ステータス
-import { stageBar, resumeHint, saveField } from './ui-stage.js'; // v0.106・F32: ステージと 出る時刻
+import { stageBar, resumeHint, saveField } from './ui-stage.js'; // v0.106・F32: ステージと出る時刻
 const S = () => store.state.data.settings;
 const E = () => store.state.data.entries;
 const T = () => store.state.data.tasks;
 const nowInfo = () => ({ date: dateKey(), min: minuteOfDay() });
-/** 実効の「いま」(v0.12.2): 前の日の作業時間帯が深夜にまたいでいる間(07:00〜01:00の0:30など)は前の日(date=前の日・min は +1440) */
+/** 実効の「いま」(v0.12.2): 前の日の作業時間帯が深夜にまたいでいる間(07:00〜01:00の0:30など)は前の日(date=前の日・minは +1440) */
 const effNow = () => { const n = nowInfo(); return effectiveDay(S(), n.date, n.min); };
-/** その日の記録の終わり(分): 24:00 + 切れ目。setTimes/addEntry の dayEnd に渡す(v0.13.4) */
+/** その日の記録の終わり(分): 24:00 + 切れ目。setTimes/addEntryのdayEndに渡す(v0.13.4) */
 const dayEndOf = (date) => 1440 + dayCut(S(), date);
 const windowEndOf = (date) => windowFor(S(), date)?.end ?? null;
-/** チップに出すカテゴリ(非表示にしたものは除く。記録の表示は catOf で非表示のものも引ける) */
+/** チップに出すカテゴリ(非表示にしたものは除く。記録の表示はcatOfで非表示のものも引ける) */
 const cats = () => S().categories.filter((c) => !c.archived).sort((a, b) => a.order - b.order);
 const md = (key) => fmtMD(key, true);
 export function catOf(id) { const c = S().categories.find((x) => x.id === id) || { id, name: id === 'other' ? 'その他' : '消したカテゴリ', color: null, kind: 'work' }; return { ...c, color: displayColor(c.color) }; }
 /**
- * 記録の変更はすべて commit を通る。直前の状態を控えておき(最大20)、タイムラインの ↶ で1つずつ戻せる(v0.15.8・F1-17)。
- * log.* は純関数で前の entries を変更しないので、参照を控えるだけでよい。
+ * 記録の変更はすべてcommitを通る。直前の状態を控えておき(最大20)、タイムラインの↶で1つずつ戻せる(v0.15.8・F1-17)。
+ * log.* は純関数で前のentriesを変更しないので、参照を控えるだけでよい。
  */
 const undoStack = [];
 const redoStack = []; // v0.15.10: 「戻す」を戻す(やり直し)。新しい変更をすると空になる
@@ -64,16 +64,16 @@ export const redoCount = () => redoStack.length;
 export const undoLabel = () => (undoStack.length ? undoStack[undoStack.length - 1].label : '');
 export const redoLabel = () => (redoStack.length ? redoStack[redoStack.length - 1].label : '');
 function commit(entries, label = '記録の変更') {
-  entries = log.alignToCut(entries, (d) => dayCut(S(), d), LCTX); // v0.82・F1-22: 切れ目より前の分は 前の日の記録に(今日が 24 時間を超えない)
+  entries = log.alignToCut(entries, (d) => dayCut(S(), d), LCTX); // v0.82・F1-22: 切れ目より前の分は前の日の記録に(今日が24時間を超えない)
   if (store.state.data.entries !== entries) { undoStack.push({ label, entries: store.state.data.entries, at: Date.now() }); if (undoStack.length > 20) undoStack.shift(); redoStack.length = 0; }
   store.state.data.entries = entries; store.save();
 }
-/** 控えの状態に戻す(戻す/やり直す の共通部)。戻した記録には新しい updatedAt を押す(同期で元に戻されない) */
+/** 控えの状態に戻す(戻す/やり直すの共通部)。戻した記録には新しいupdatedAtを押す(同期で元に戻されない) */
 function applySnapshot(snap) {
   store.state.data.entries = log.revertTo(store.state.data.entries, snap.entries, LCTX);
   store.save(); refreshAddButton(); sync.autoSync();
 }
-/** ↶: 直前の変更を取り消す。戻り値は取り消した操作の名前(無ければ null) */
+/** ↶: 直前の変更を取り消す。戻り値は取り消した操作の名前(無ければnull) */
 export function undoLast() {
   const snap = undoStack.pop();
   if (!snap) return null;
@@ -81,7 +81,7 @@ export function undoLast() {
   applySnapshot(snap);
   return snap.label;
 }
-/** ↷: 取り消しを戻す(やり直す)。戻り値はやり直した操作の名前(無ければ null) */
+/** ↷: 取り消しを戻す(やり直す)。戻り値はやり直した操作の名前(無ければnull) */
 export function redoLast() {
   const snap = redoStack.pop();
   if (!snap) return null;
@@ -94,9 +94,9 @@ const gapMin = () => (Number.isFinite(+S().gapAbsorbMin) ? +S().gapAbsorbMin : 1
 function commitTidy(entries, date, label) { commit(log.closeSmallGaps(entries, date, gapMin(), LCTX), label); }
 /** 予定(busy)の記憶キー: 曜日 + 開始時刻(15分丸め)。予定の内容は使わない */
 export function busyKey(date, startMin) { return `${weekday(date)}:${Math.round((startMin % 1440) / 15) * 15}`; }
-let timelineDate = null; // いま開いているタイムラインの日(今日なら null)。タブバーの ＋ が過去の日に記録を足すために使う
+let timelineDate = null; // いま開いているタイムラインの日(今日ならnull)。タブバーの ＋ が過去の日に記録を足すために使う
 let dragActive = false; // タイムラインでドラッグ中(v0.16: その間は同期などの描き直しを待たせる)
-/** 描き直すと困る最中か: ドラッグ中・シートを開いている(main.js の redraw が見る) */
+/** 描き直すと困る最中か: ドラッグ中・シートを開いている(main.jsのredrawが見る) */
 export function uiBusy() { return dragActive || !!document.querySelector('.overlay'); }
 /** タブバーの ＋(v0.15.3): ホーム/タスク/設定では記録のシート、過去の日のタイムラインではその日に記録を足すシート */
 export function openAdd(current, rerender) {
@@ -104,12 +104,12 @@ export function openAdd(current, rerender) {
   if ((current === 'timeline' || current === 'now') && timelineDate && timelineDate !== n.date) { const de = dayEndOf(timelineDate); let s = pastDefault(timelineDate); if (s >= de - 5) s = de - 60; entrySheet({ date: timelineDate, start: s, end: Math.min(s + 60, de) }, rerender); return; } // v0.45: 深夜の最後の記録(25:47)の続きから足せる
   chipsSheet(n, rerender);
 }
-/** 過去の日に足すときの既定の開始(分): その日の最後の記録の終わり(深夜 24:xx も・v0.45)。無ければ9:00 */
+/** 過去の日に足すときの既定の開始(分): その日の最後の記録の終わり(深夜24:xxも・v0.45)。無ければ9:00 */
 function pastDefault(date) {
   const last = log.entriesOf(E(), date).filter((x) => x.end != null).pop();
   return last ? hm(last.end) : 540;
 }
-/** 記録の ＋ ボタン(v0.19: ホームの左上・タイムラインの右上)。記録中は ●。見た目は refreshAddButton が揃える */
+/** 記録の ＋ ボタン(v0.19: ホームの左上・タイムラインの右上)。記録中は●。見た目はrefreshAddButtonが揃える */
 export function addButton(ctx) {
   const b = el('button.add-btn', { type: 'button', 'aria-label': '記録する', title: '記録する', onclick: () => ctx.openAdd?.() });
   paintAdd(b, store.state.data ? log.openEntry(E()) : null);
@@ -117,10 +117,10 @@ export function addButton(ctx) {
 }
 function paintAdd(b, o) {
   b.classList.toggle('rec', !!o);
-  b.replaceChildren(svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, o ? [svg('circle', { cx: 12, cy: 12, r: 6 })] : [svg('path', { d: 'M12 5v14M5 12h14' })])); // 文字の ＋ は字面の中で上に寄るので SVG(v0.15.4)
+  b.replaceChildren(svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, o ? [svg('circle', { cx: 12, cy: 12, r: 6 })] : [svg('path', { d: 'M12 5v14M5 12h14' })])); // 文字の ＋ は字面の中で上に寄るのでSVG(v0.15.4)
   b.setAttribute('aria-label', o ? '記録中(タップで切り替え・終了)' : '記録する');
 }
-/** 画面にある ＋ の見た目(記録中なら ●)を揃える */
+/** 画面にある ＋ の見た目(記録中なら●)を揃える */
 export function refreshAddButton() {
   const bs = document.querySelectorAll('.add-btn');
   if (!bs.length) return;
@@ -129,19 +129,19 @@ export function refreshAddButton() {
 }
 const taskName = (taskId, cid) => (taskId && T()[taskId] ? T()[taskId].name : catOf(cid).name);
 /**
- * 記録の「数え方」(v0.30・F1-20): カテゴリの種別は変えずに、その記録だけ 作業(やダラダラ)として数える。entry.asKind(種別 id・null=種別どおり)。
- * 「サークル(趣味)でも作業をした日は作業に数えたい。カテゴリは分けたくない」(実機 FB 2026-10-29)。
+ * 記録の「数え方」(v0.30・F1-20): カテゴリの種別は変えずに、その記録だけ作業(やダラダラ)として数える。entry.asKind(種別id・null=種別どおり)。
+ * 「サークル(趣味)でも作業をした日は作業に数えたい。カテゴリは分けたくない」(実機FB 2026-10-29)。
  */
 const kindNameOf = (id) => (S().kinds || []).find((k) => k.id === id)?.name || null;
-/** 記録に付いた数え方の札の文字(種別どおりなら null)。タイムラインのブロックと記録中カードに */
+/** 記録に付いた数え方の札の文字(種別どおりならnull)。タイムラインのブロックと記録中カードに */
 export function asKindTag(e) { return e && e.asKind && e.asKind !== catOf(e.categoryId).kind ? kindNameOf(e.asKind) : null; }
 /**
- * v0.31(F1-20 改・実機 FB「種別と数え方の使い分けがややこしい」): 「数え方」という別の概念をやめ、記録の種別は 1 つの軸にした。
- * カテゴリは主の種別のほかに「ほかの種別」(category.alsoKinds)を持てる(サークル=趣味・ほかに 作業)。
+ * v0.31(F1-20改・実機FB「種別と数え方の使い分けがややこしい」): 「数え方」という別の概念をやめ、記録の種別は1つの軸にした。
+ * カテゴリは主の種別のほかに「ほかの種別」(category.alsoKinds)を持てる(サークル=趣味・ほかに作業)。
  * v0.31.1(ユーザー案「カテゴリを選んだあとに種別を選ぶ」): チップは主の種別のタブにだけ出し、ほかの種別があるカテゴリをタップしたときだけ「どの種別?」を聞く(kindAskSheet)。
- * 記録の種別は entry.asKind(主の種別なら null)。記録中カードと記録の編集では、ほかの種別があるときだけ種別のチップ。
+ * 記録の種別はentry.asKind(主の種別ならnull)。記録中カードと記録の編集では、ほかの種別があるときだけ種別のチップ。
  */
-/** ほかの種別があるカテゴリなら「<名前>、どの種別?」のシート(主の種別が先)。無ければそのまま onPick(null) */
+/** ほかの種別があるカテゴリなら「<名前>、どの種別?」のシート(主の種別が先)。無ければそのままonPick(null) */
 function kindAskSheet(c, onPick) {
   const ks = store.catKinds(c);
   if (ks.length < 2) { onPick(null); return; }
@@ -150,7 +150,7 @@ function kindAskSheet(c, onPick) {
     el('div.col', ks.map((k) => el('button.btn.block', { type: 'button', class: `btn block${k === c.kind ? ' primary' : ''}`, onclick: () => { close(); onPick(k === c.kind ? null : k); } }, kindNameOf(k) || k))),
   ]);
 }
-/** カテゴリの種別のチップ(主の種別+ほかの種別): cur=いまの記録の種別(null=主)。ほかの種別が無ければ null を返す */
+/** カテゴリの種別のチップ(主の種別+ほかの種別): cur=いまの記録の種別(null=主)。ほかの種別が無ければnullを返す */
 function kindChips(c, cur, onPick) {
   const ks = store.catKinds(c);
   if (ks.length < 2) return null;
@@ -161,13 +161,13 @@ function kindChips(c, cur, onPick) {
   return row;
 }
 /**
- * 深夜の時刻(v0.17・F1-18): 1日の切れ目が2:00のとき、0:10〜1:00は実効の日の24:10〜25:00(1440超の分)。時計の文字盤は 'HH:MM' しか返さないので、
+ * 深夜の時刻(v0.17・F1-18): 1日の切れ目が2:00のとき、0:10〜1:00は実効の日の24:10〜25:00(1440超の分)。時計の文字盤は'HH:MM'しか返さないので、
  * もとの値が1440以上(その日の深夜)なら、選んだ6:00より前の時刻も +1440して同じ日の深夜として扱う(そのまま0:10にすると、その日の朝0:10の別の記録になって画面に出なかった)。
  */
 const lateFix = (v, base) => (v != null && base != null && base >= 1440 && v < 360 ? v + 1440 : v);
 /**
- * v0.45(実機 FB「25〜26 時の睡眠を数日遅れで記入できない(1 日の区切りが 2 時)」): 時計で選んだ時刻 v(分)が その日の切れ目 ds より前(例 区切り 2:00 で 01:47)なら、
- * その日のタイムラインには無い時刻なので「その日の深夜」(25:47)と読む。ただし もとの値 base が切れ目より前(翌日の早朝の記録を直すとき)はそのまま。lateFix(24:xx の近く)も続けて効かせる
+ * v0.45(実機FB「25〜26時の睡眠を数日遅れで記入できない(1日の区切りが2時)」): 時計で選んだ時刻v(分)がその日の切れ目dsより前(例区切り2:00で01:47)なら、
+ * その日のタイムラインには無い時刻なので「その日の深夜」(25:47)と読む。ただしもとの値baseが切れ目より前(翌日の早朝の記録を直すとき)はそのまま。lateFix(24:xxの近く)も続けて効かせる
  */
 function fixTime(v, base, date) {
   v = lateFix(v, base);
@@ -178,7 +178,7 @@ function fixTime(v, base, date) {
 const SLEEP_ID = 'sleep';
 /**
  * 睡眠の記録を足した・始めたあと: 切れ目から始まる睡眠なら前日の未記入の尾を睡眠で埋める(v0.45・F1-21・log.fillSleepBack)。
- * entries を返す(変わらなければそのまま)。埋めたときは lastSleepFill に「(前日の 01:47 から)」を入れるので、呼び元はトーストに添える
+ * entriesを返す(変わらなければそのまま)。埋めたときはlastSleepFillに「(前日の01:47から)」を入れるので、呼び元はトーストに添える
  */
 let lastSleepFill = '';
 function sleepBackfill(entries, ids) {
@@ -189,26 +189,26 @@ function sleepBackfill(entries, ids) {
     if (!e || e.deletedAt || e.categoryId !== SLEEP_ID) continue;
     const ds = dayCut(S(), addDays(e.date, -1)); // 前の日との切れ目
     const r = log.fillSleepBack(out, id, ds, LCTX, { maxGap: 360, slack: gapMin() });
-    if (r.filledMin > 0) { out = r.entries; lastSleepFill = `(前日の ${mm((r.from + 1440) % 1440)} から埋めました)`; }
+    if (r.filledMin > 0) { out = r.entries; lastSleepFill = `(前日の${mm((r.from + 1440) % 1440)}から埋めました)`; }
   }
   return out;
 }
 
-// ---- 記録操作(UI・URL から呼ぶ) ----
+// ---- 記録操作(UI・URLから呼ぶ) ----
 export function startCategory(categoryId, startMin = null, extra = {}) {
-  const n = effNow(); // 深夜(切れ目の前)は前の日の24:xx として記録(v0.13.4)
+  const n = effNow(); // 深夜(切れ目の前)は前の日の24:xxとして記録(v0.13.4)
   // v0.13: 設定「最後の記録の終わりから数える」が有効なら、開始時刻を指定していないとき今日の最後の記録の終わりから(記録中のものがあればいまから切り替え)
   if (startMin == null && S().startFromLast && !log.openEntry(E())) {
     const last = log.entriesOf(E(), n.date).filter((x) => x.end != null && hm(x.end) < n.min).pop();
     if (last) startMin = hm(last.end);
   }
   const r = log.start(E(), { date: n.date, nowMin: n.min, startMin, categoryId, windowEndOf, taskId: extra.taskId ?? null, plannedMin: extra.plannedMin ?? null, note: extra.note || '', asKind: extra.asKind || null }, LCTX); // note: v0.23.1・asKind: v0.30
-  if (r.ignored) { toast(`${catOf(categoryId).name} を記録中です`); return r; }
+  if (r.ignored) { toast(`${catOf(categoryId).name}を記録中です`); return r; }
   const started = sleepBackfill(extra.tidy === false ? r.entries : log.closeSmallGaps(r.entries, n.date, gapMin(), LCTX), [r.entry.id]); // v0.45: 切れ目から寝るなら前日の尾を埋める
-  commit(started, `${taskName(extra.taskId, categoryId)} の記録開始`); // v0.12: 直前の記録との数分のすき間は次の記録に含める(v0.24: 時計で決めた開始はそのまま)
+  commit(started, `${taskName(extra.taskId, categoryId)}の記録開始`); // v0.12: 直前の記録との数分のすき間は次の記録に含める(v0.24: 時計で決めた開始はそのまま)
   refreshAddButton();
   const nm = taskName(extra.taskId, categoryId);
-  toast((startMin == null ? `${nm} を開始` : `${mm(startMin)}から ${nm}`) + lastSleepFill);
+  toast((startMin == null ? `${nm}を開始` : `${mm(startMin)}から${nm}`) + lastSleepFill);
   sync.autoSync();
   return r;
 }
@@ -217,20 +217,20 @@ export function stopRecording(at = null) {
   const n = effNow();
   const r = log.stop(E(), { date: n.date, nowMin: n.min, at, windowEndOf }, LCTX);
   if (!r.closed) { toast('記録中のものはありません'); return r; }
-  commit(r.entries, `${catOf(r.closed.categoryId).name} の終了`);
+  commit(r.entries, `${catOf(r.closed.categoryId).name}の終了`);
   refreshAddButton();
-  toast(r.dropped ? '短すぎたので捨てました' : `${catOf(r.closed.categoryId).name} ${r.closed.start}〜${r.closed.end} を記録`);
+  toast(r.dropped ? '短すぎたので捨てました' : `${catOf(r.closed.categoryId).name} ${r.closed.start}〜${r.closed.end}を記録`);
   sync.autoSync();
   return r;
 }
 /**
- * 作業の記録を終えるときの ワンクッション(v0.76・ユーザー要望「時間を決めずに始める のときも、終わりにしたときに ワンクッションを」): ポモドーロの確認のシートと同じ形。
- * アシスタントの ねぎらい(場面 work_done)→「おつかれさま」→ 作業の分と 時間 →「どこまで やった?」(いま / 5・10・15・30 分前)→「この内容で記録する」/「記録しない」/「まだ続ける」。
- * 決めるまで 記録は走ったまま。作業いがい(休憩・ダラダラ など)は これまでどおり すぐ終わる
+ * 作業の記録を終えるときのワンクッション(v0.76・ユーザー要望「時間を決めずに始めるのときも、終わりにしたときにワンクッションを」): ポモドーロの確認のシートと同じ形。
+ * アシスタントのねぎらい(場面work_done)→「おつかれさま」→ 作業の分と時間 →「どこまでやった?」(いま / 5・10・15・30分前)→「この内容で記録する」/「記録しない」/「まだ続ける」。
+ * 決めるまで記録は走ったまま。作業いがい(休憩・ダラダラなど)はこれまでどおりすぐ終わる
  */
 export function stopSheet(o, rerender) {
   let back = 0, close = () => {};
-  const save = saveField(); // v0.106・F32-4: 次は ここから(セーブ)。描き直しても 消えないよう 1 回だけ 作る
+  const save = saveField(); // v0.106・F32-4: 次はここから(セーブ)。描き直しても消えないよう1回だけ作る
   const body = el('div.pm-fin');
   const name = taskName(o.taskId, o.categoryId);
   const draw = () => {
@@ -242,15 +242,15 @@ export function stopSheet(o, rerender) {
     const steps = [0, 5, 10, 15, 30].filter((k) => k === 0 || k < all);
     body.replaceChildren(...[
       bubble('work_done', { min }, 'happy'),
-      el('h2.pm-fin-h', buddyOn() ? '作業の記録' : 'おつかれさま'), // v0.93: ねぎらいは 上の吹き出しが言う
+      el('h2.pm-fin-h', buddyOn() ? '作業の記録' : 'おつかれさま'), // v0.93: ねぎらいは上の吹き出しが言う
       el('p.pm-fin-name', name),
       el('div.pm-tiles', [tile('作業', fmtMinJa(min)), tile('時間', `${o.start}–${mm(endMin % 1440)}`)]),
-      steps.length > 1 ? el('h3.help-h', 'どこまで やった?') : null,
-      steps.length > 1 ? el('p.muted.small', 'まだ記録は閉じていません。終わったのが少し前なら、その時刻に直してから 記録してください(あとで カレンダーからも直せます)。') : null,
-      steps.length > 1 ? el('div.chips.small.pm-how', { role: 'group', 'aria-label': '終わった時刻' }, steps.map((k) => el('button.chip.sm2', { type: 'button', class: `chip sm2${k === back ? ' on' : ''}`, 'aria-pressed': k === back ? 'true' : 'false', onclick: () => { back = k; draw(); } }, k ? `${k} 分前` : `いま(${mm(n.min % 1440)})`))) : null,
+      steps.length > 1 ? el('h3.help-h', 'どこまでやった?') : null,
+      steps.length > 1 ? el('p.muted.small', 'まだ記録は閉じていません。終わったのが少し前なら、その時刻に直してから記録してください(あとでカレンダーからも直せます)。') : null,
+      steps.length > 1 ? el('div.chips.small.pm-how', { role: 'group', 'aria-label': '終わった時刻' }, steps.map((k) => el('button.chip.sm2', { type: 'button', class: `chip sm2${k === back ? ' on' : ''}`, 'aria-pressed': k === back ? 'true' : 'false', onclick: () => { back = k; draw(); } }, k ? `${k}分前` : `いま(${mm(n.min % 1440)})`))) : null,
       save ? save.node : null,
       el('div.row.pm-fin-btns', [
-        el('button.btn', { type: 'button', onclick: () => { commit(log.remove(E(), o.id, LCTX), `${name} の記録を捨てる`); refreshAddButton(); sync.autoSync(); close(); toast('記録しませんでした'); } }, '記録しない'),
+        el('button.btn', { type: 'button', onclick: () => { commit(log.remove(E(), o.id, LCTX), `${name}の記録を捨てる`); refreshAddButton(); sync.autoSync(); close(); toast('記録しませんでした'); } }, '記録しない'),
         el('button.btn.primary.grow', { type: 'button', onclick: () => { const memo = save ? save.value() : ''; stopRecording(back ? endMin : null); if (memo) saveLatest({ taskId: o.taskId || null, categoryId: o.categoryId }, memo); close(); } }, 'この内容で記録する'),
       ]),
       el('div.row', el('button.btn.ghost.grow', { type: 'button', onclick: () => close() }, 'まだ続ける')),
@@ -259,8 +259,8 @@ export function stopSheet(o, rerender) {
   close = sheet((c) => { close = c; draw(); return [body]; }, () => rerender());
 }
 /**
- * セーブ(v0.106・F32-4「次は ここから」): その 作業(タスクが あれば タスク、無ければ タスクを 付けていない その カテゴリ)の いちばん 新しい 閉じた記録に 1 行 残す。
- * 次に 同じ 作業を 始めるとき、記録中のカードや タイマーの 確認に「前回のセーブ」として 出る(stage.resumeOf)。残せたら true
+ * セーブ(v0.106・F32-4「次はここから」): その作業(タスクがあればタスク、無ければタスクを付けていないそのカテゴリ)のいちばん新しい閉じた記録に1行残す。
+ * 次に同じ作業を始めるとき、記録中のカードやタイマーの確認に「前回のセーブ」として出る(stage.resumeOf)。残せたらtrue
  */
 export function saveLatest(key, text) {
   const memo = stage.cleanSave(text), e = memo ? stage.latestOf(E(), key) : null;
@@ -269,7 +269,7 @@ export function saveLatest(key, text) {
   sync.autoSync();
   return true;
 }
-/** 閉じた記録を足す(後から記録・v0.15の主役)。date の記録のすき間を閉じて保存 */
+/** 閉じた記録を足す(後から記録・v0.15の主役)。dateの記録のすき間を閉じて保存 */
 function addClosed({ date, startMin, endMin, categoryId, taskId = null, busyKey: bk = null, note = '', tidy = true, asKind = null }) {
   if (endMin > dayEndOf(date) && startMin < 1440) endMin -= 1440; // 切れ目より後まで伸びた深夜の終了は、従来どおり24:00で分けて翌日へ(v0.17)
   const label = `${taskName(taskId, categoryId)}${mm(startMin % 1440)}〜${mm(endMin % 1440)}の追加`;
@@ -283,7 +283,7 @@ function addClosed({ date, startMin, endMin, categoryId, taskId = null, busyKey:
 }
 
 /**
- * 閉じた記録を まとめて足す(v0.73・F25: ポモドーロの「この内容で記録する」)。list = [{ date, startMin, endMin, categoryId, taskId }]。↶ は 1 回で ぜんぶ戻る。足した数を返す
+ * 閉じた記録をまとめて足す(v0.73・F25: ポモドーロの「この内容で記録する」)。list = [{ date, startMin, endMin, categoryId, taskId }]。↶は1回でぜんぶ戻る。足した数を返す
  */
 export function addSpans(list, label = 'ポモドーロの記録') {
   let out = E(), n = 0;
@@ -304,7 +304,7 @@ export function finalizePending() {
   const d = store.state.data;
   const today = effNow().date; // 切れ目(2:00など)の前はまだ前の日(v0.13: 0:10に前の日を確定してしまっていた)
   let changed = false;
-  // 毎週 X 時間型の自動送り(v0.9): 週の終わりを過ぎていたら残り見積を戻し「先週 x/yh」を残す
+  // 毎週X時間型の自動送り(v0.9): 週の終わりを過ぎていたら残り見積を戻し「先週x/yh」を残す
   const rw = plan.rollWeekly(d.tasks, d.entries, today, LCTX);
   if (JSON.stringify(rw.tasks) !== JSON.stringify(d.tasks)) { d.tasks = rw.tasks; changed = true; }
   for (const r of rw.rolled) toast(`${d.tasks[r.taskId]?.name || ''}: 先週${fmtMin(r.doneMin)} / ${r.hours}時間。今週分に戻しました`);
@@ -313,7 +313,7 @@ export function finalizePending() {
   if (rr.rolled.length) { d.tasks = rr.tasks; changed = true; for (const id of rr.rolled) toast(`${d.tasks[id]?.name || ''}: 来週の分(${fmtMD(d.tasks[id].deadline.slice(0, 10))}まで)が出ました`); }
   for (let i = 1; i <= 7; i++) {
     const date = addDays(today, -i);
-    if (d.reports[date]?.finalizedAt && !report.isStale(d.reports[date], d.entries, date)) continue; // v0.89: 確定したあとに 記録が変わった日は 作り直す
+    if (d.reports[date]?.finalizedAt && !report.isStale(d.reports[date], d.entries, date)) continue; // v0.89: 確定したあとに記録が変わった日は作り直す
     if (!log.entriesOf(d.entries, date).length && !d.reports[date]?.finalizedAt) continue;
     const endMin = 1440 + dayCut(d.settings, date);
     d.reports[date] = report.buildReport({ entries: d.entries, date, nowMin: endMin, settings: d.settings, tasks: d.tasks, planBlocks: d.planBlocks, finalizedAt: store.nowISO() });
@@ -323,7 +323,7 @@ export function finalizePending() {
   return changed;
 }
 
-/** 起動時・復帰時の確認(F1-3前夜の自動終了 / F1-4止め忘れ回収)。シートを出したら true */
+/** 起動時・復帰時の確認(F1-3前夜の自動終了 / F1-4止め忘れ回収)。シートを出したらtrue */
 export function checkOpenEntry(ctx) {
   const o = log.openEntry(E());
   if (!o) return false;
@@ -335,7 +335,7 @@ export function checkOpenEntry(ctx) {
     const c = r.closed;
     // v0.16: ホームへ移さず、いまの画面を描き直すだけ(「勝手にホームに切り替わる」の一因だった)
     if (!r.dropped) sheet((close) => [
-      el('h2', `${md(c.date)} の ${catOf(c.categoryId).name}、${c.end} までにしました`),
+      el('h2', `${md(c.date)}の${catOf(c.categoryId).name}、${c.end}までにしました`),
       el('p.muted', '記録中のまま日付が変わったので、その日の作業時間帯の終わりで閉じました。'),
       el('div.row', [
         el('button.btn', { type: 'button', onclick: () => { commit(log.remove(E(), c.id, LCTX)); close(); ctx.redraw(); } }, '捨てる'),
@@ -354,8 +354,8 @@ export function checkOpenEntry(ctx) {
     let close;
     const fin = (at) => { stopRecording(at); close(); ctx.redraw(); };
     close = sheet((c) => { close = c; return [
-      el('h2', `${name} を${fmtMinJa(log.elapsedMin(o, n.date, n.min))}記録中です。実際は?`),
-      el('p.muted.small', `${o.start} に始めたままになっています。`),
+      el('h2', `${name}を${fmtMinJa(log.elapsedMin(o, n.date, n.min))}記録中です。実際は?`),
+      el('p.muted.small', `${o.start}に始めたままになっています。`),
       el('div.col', [
         el('button.btn.block', { type: 'button', onclick: () => fin(n.min) }, `今まで(${mm(n.min)})`),
         lastMin != null ? el('button.btn.block', { type: 'button', onclick: () => fin(lastMin) }, `最後に触った${mm(lastMin)}まで`) : null,
@@ -377,16 +377,16 @@ function setupGate(view, ctx) {
   ]));
 }
 
-// ================= 画面の上の 1 行(v0.28・実機 FB ④「日付を水平方向の中心に」) =================
+// ================= 画面の上の1行(v0.28・実機FB ④「日付を水平方向の中心に」) =================
 /**
- * 3 列のグリッド(左 | 中央 | 右)。中央は ‹ 日付 › で、左右の中身の幅に関係なく画面の中心に来る(.hgrid: 1fr auto 1fr)。
+ * 3列のグリッド(左 | 中央 | 右)。中央は‹日付 › で、左右の中身の幅に関係なく画面の中心に来る(.hgrid: 1fr auto 1fr)。
  * ホーム(左: カレンダー・今日 / 右: 歯車)・カレンダー(左: 今日 / 右: 月・↶ ↷)・ふり返り(左: 保存の印・今日 / 右: カレンダー)で共通。
  */
 export function headBar({ left = [], center = [], right = [], cls = 'today-head' } = {}) {
-  // v0.28.2(実機 FB「月 / 週 が › と被る」): 右の列は DOM を逆順にして CSS で row-reverse。中身が列より広くても右(画面の外)へはみ出し、中央の日付に重ならない
+  // v0.28.2(実機FB「月 / 週が › と被る」): 右の列はDOMを逆順にしてCSSでrow-reverse。中身が列より広くても右(画面の外)へはみ出し、中央の日付に重ならない
   return el(`div.${cls}.hgrid`, [el('span.hs.l', left), el('span.hmid', center), el('span.hs.r', right.flat().filter(Boolean).reverse())]);
 }
-/** ‹ 日付 ›。next を渡さなければ › は見えないまま場所だけ取る(日付が中心からずれない) */
+/** ‹日付 ›。nextを渡さなければ › は見えないまま場所だけ取る(日付が中心からずれない) */
 export function dateNav(date, { prev, next = null, label = null } = {}) {
   return [
     el('button.btn.sm.ghost', { type: 'button', 'aria-label': '前の日', onclick: prev }, '‹'),
@@ -395,19 +395,19 @@ export function dateNav(date, { prev, next = null, label = null } = {}) {
   ];
 }
 const CAL_ICON = () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [svg('rect', { x: 3, y: 5, width: 18, height: 16, rx: 3 }), svg('path', { d: 'M3 10h18M8 3v4M16 3v4' }), svg('circle', { cx: 12, cy: 15.5, r: 1.6, fill: 'currentColor', stroke: 'none' })]);
-/** 月のカレンダー(シート)を開くボタン(v0.28・実機 FB ②③: ホームとふり返りで同じ印・同じカレンダー) */
+/** 月のカレンダー(シート)を開くボタン(v0.28・実機FB ②③: ホームとふり返りで同じ印・同じカレンダー) */
 export function calButton(onclick) {
   return el('button.btn.sm.ghost.gear.cal', { type: 'button', 'aria-label': 'カレンダーで日を選ぶ', title: 'カレンダー', onclick }, CAL_ICON());
 }
 
 /**
- * 天気と服装(v0.29・F15・任意。v0.29.1: ホームには出さず、歯車の左の「天気の印」をタップでシート): 設定 › 天気 で地域を登録して有効にした人だけ。
- * 取得した天気は local.weatherCache[regionId] = { at, data } に 1 時間。シートは控えを即描き、古ければ取りに行って届いた札だけ差し替える。失敗・遅延・オフラインは「いまは取れません」だけ(責めない・待たせない)。
+ * 天気と服装(v0.29・F15・任意。v0.29.1: ホームには出さず、歯車の左の「天気の印」をタップでシート): 設定 › 天気で地域を登録して有効にした人だけ。
+ * 取得した天気はlocal.weatherCache[regionId] = { at, data }に1時間。シートは控えを即描き、古ければ取りに行って届いた札だけ差し替える。失敗・遅延・オフラインは「いまは取れません」だけ(責めない・待たせない)。
  */
 const wxInflight = new Set();
 const wxCache = () => store.state.local.weatherCache || {};
-/** 地域 1 つの天気を取りに行く(古いときだけ)。届いたら onData(data)。失敗は onFail() */
-export function loadWeather(r, onData, onFail = () => {}) { // v0.62: 日報の おすすめ(ui-buddy)からも
+/** 地域1つの天気を取りに行く(古いときだけ)。届いたらonData(data)。失敗はonFail() */
+export function loadWeather(r, onData, onFail = () => {}) { // v0.62: 日報のおすすめ(ui-buddy)からも
   const c = wxCache()[r.id];
   if (weather.isFresh(c, Date.now()) || wxInflight.has(r.id)) return false;
   if (!navigator.onLine) { onFail(); return false; }
@@ -419,7 +419,7 @@ export function loadWeather(r, onData, onFail = () => {}) { // v0.62: 日報の 
   }).catch(() => onFail()).finally(() => wxInflight.delete(r.id));
   return true;
 }
-/** 天気の絵(v0.29.1): 線の SVG(タブのアイコンと同じ流儀)。key は weather.iconKey */
+/** 天気の絵(v0.29.1): 線のSVG(タブのアイコンと同じ流儀)。keyはweather.iconKey */
 export function weatherIcon(key, cls = 'wx-ico') {
   const P = (d, extra = {}) => svg('path', { d, ...extra });
   const cloud = 'M7 17.5h9.5a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 7.3 9.6 4 4 0 0 0 7 17.5z';
@@ -432,14 +432,14 @@ export function weatherIcon(key, cls = 'wx-ico') {
     snow: [P('M7 15.5h9.5a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 7.3 7.6 4 4 0 0 0 7 15.5z'), P('M9 19.5v2M8 20.5h2M13 19.5v2M12 20.5h2M17 19.5v2M16 20.5h2')],
     thunder: [P('M7 15h9.5a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 7.3 7.1 4 4 0 0 0 7 15z'), P('M12.5 15.5L10 20h3l-1.5 3.5')],
     none: [P(cloud), P('M11 9.5a1.8 1.8 0 0 1 3.5.6c0 1.2-1.7 1.4-1.7 2.6M12.8 15.2h.01')],
-    umbrella: [P('M3.5 12.5a8.5 8.5 0 0 1 17 0z'), P('M12 2.5v1.5M12 12.5v6a2 2 0 0 1-4 0'), P('M15.5 18.5l-1 2.5M19 17l-1 2.5')], // v0.47: 傘(雨粒つき)。v0.47.1(実機 FB): 頂点の線は上に突き出す
+    umbrella: [P('M3.5 12.5a8.5 8.5 0 0 1 17 0z'), P('M12 2.5v1.5M12 12.5v6a2 2 0 0 1-4 0'), P('M15.5 18.5l-1 2.5M19 17l-1 2.5')], // v0.47: 傘(雨粒つき)。v0.47.1(実機FB): 頂点の線は上に突き出す
   };
   return svg('svg', { class: `${cls} ${cls}-${key}`, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, kids[key] || kids.none);
 }
 const fmtClock = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 /**
- * 天気のシート(v0.29.1・天気アプリ風): 地域ごとに 1 枚の札 ─ 大きな絵・最高(大)/ 最低・天気の言葉・降水確率・服装のチップ・あすの予報(v0.29.2・小さく 1 行)。札の地の色は天気の種類で薄く変わる。
- * 下に「取得 HH:MM・Open-Meteo」「更新」「地域を足す ›」。取れないときは札に「いまは取れません」
+ * 天気のシート(v0.29.1・天気アプリ風): 地域ごとに1枚の札 ─ 大きな絵・最高(大)/ 最低・天気の言葉・降水確率・服装のチップ・あすの予報(v0.29.2・小さく1行)。札の地の色は天気の種類で薄く変わる。
+ * 下に「取得HH:MM・Open-Meteo」「更新」「地域を足す ›」。取れないときは札に「いまは取れません」
  */
 export function weatherSheet(ctx) {
   const w = S().weather;
@@ -447,9 +447,9 @@ export function weatherSheet(ctx) {
   sheet((close) => {
     const cards = el('div.wxcards');
     const foot = el('p.wx-foot.muted.small');
-    const cardOf = weatherCard; // v0.65: 札は モジュールの関数に出した(日報でも使う)
+    const cardOf = weatherCard; // v0.65: 札はモジュールの関数に出した(日報でも使う)
     const draw = (r, d, state) => { const n = cardOf(r, d, state); const old = cards.querySelector(`.wxcard[data-id="${CSS.escape(r.id)}"]`); if (old) old.replaceWith(n); else cards.append(n); refoot(); };
-    const refoot = () => { const ats = regions.map((r) => wxCache()[r.id]?.at).filter(Boolean); foot.textContent = ats.length ? `取得 ${fmtClock(Math.max(...ats))}・Open-Meteo` : 'Open-Meteo'; };
+    const refoot = () => { const ats = regions.map((r) => wxCache()[r.id]?.at).filter(Boolean); foot.textContent = ats.length ? `取得${fmtClock(Math.max(...ats))}・Open-Meteo` : 'Open-Meteo'; };
     const load = (force = false) => {
       for (const r of regions) {
         const c = wxCache()[r.id];
@@ -461,20 +461,20 @@ export function weatherSheet(ctx) {
     load();
     return [
       el('h2.wx-h', '今日の天気'),
-      regions.length ? cards : el('p.muted.small', '地域がありません。設定 › 天気と服装 で登録します。'),
+      regions.length ? cards : el('p.muted.small', '地域がありません。設定 › 天気と服装で登録します。'),
       el('div.row.wx-actions', [foot, el('span.grow'), el('button.btn.sm.ghost', { type: 'button', onclick: () => load(true) }, '更新'), el('button.btn.sm.ghost', { type: 'button', onclick: () => { close(); ctx.go('settings', 'weather'); } }, '地域 ›')]),
       el('div.row', el('button.btn.primary.grow', { type: 'button', onclick: () => close() }, '閉じる')),
     ];
   });
 }
 
-/** 天気の札(地域の名前・絵・最高 / 最低・ひとこと・傘 / 降水 / 服装 のチップ・あす)。天気のシートと 日報の おすすめ(ui-buddy)で使う。d が無ければ state('loading' / 'fail')の文 */
+/** 天気の札(地域の名前・絵・最高 / 最低・ひとこと・傘 / 降水 / 服装のチップ・あす)。天気のシートと日報のおすすめ(ui-buddy)で使う。dが無ければstate('loading' / 'fail')の文 */
 export function weatherCard(r, d, state) {
   const key = d ? weather.iconKey(d.code) : 'none';
   const u = d ? weather.umbrella(d) : null; // v0.47: 傘が要る日は先頭に傘のチップ(大きく)。服装の一言から「傘」は外す(重ねない)
   const chips = d ? [
     u ? el('span.wxchip.umb', { class: `wxchip umb ${u}` }, [weatherIcon('umbrella', 'wx-chip-ico'), u === 'umbrella' ? '傘を持って' : '折りたたみ傘があると安心']) : null,
-    d.pop != null ? el('span.wxchip.pop', [el('i.wx-drop', { 'aria-hidden': 'true' }), `降水 ${d.pop}%`]) : null,
+    d.pop != null ? el('span.wxchip.pop', [el('i.wx-drop', { 'aria-hidden': 'true' }), `降水${d.pop}%`]) : null,
     ...weather.clothing(d).split('・').filter((x) => x && x !== '傘' && x !== '折りたたみ傘').map((x) => el('span.wxchip', x)),
   ].filter(Boolean) : [];
   return el('div.wxcard', { class: `wxcard k-${key}`, dataset: { id: r.id } }, [
@@ -485,7 +485,7 @@ export function weatherCard(r, d, state) {
       d ? el('span.wx-label', d.label || '') : null,
     ]),
     chips.length ? el('div.wxchips', chips) : null,
-    d && d.tomorrow ? el('div.wx-tmr', [el('span.wx-tmr-k', '明日'), weatherIcon(weather.umbrella(d.tomorrow) ? 'umbrella' : weather.iconKey(d.tomorrow.code), 'wx-sm'), /* v0.47.1: あすも傘が要れば傘の絵 */ el('span.wx-tmr-t', [d.tomorrow.label || '', d.tomorrow.tmax != null || d.tomorrow.tmin != null ? `${d.tomorrow.tmax != null ? d.tomorrow.tmax : '–'}° / ${d.tomorrow.tmin != null ? d.tomorrow.tmin : '–'}°` : '', d.tomorrow.pop != null ? `降水 ${d.tomorrow.pop}%` : '', weather.umbrella(d.tomorrow) === 'umbrella' ? '傘' : weather.umbrella(d.tomorrow) === 'folding' ? '折りたたみ傘' : ''].filter(Boolean).join('・'))]) : null, // v0.29.2: 翌日の予報(小さく)。v0.47: 傘が要れば一言
+    d && d.tomorrow ? el('div.wx-tmr', [el('span.wx-tmr-k', '明日'), weatherIcon(weather.umbrella(d.tomorrow) ? 'umbrella' : weather.iconKey(d.tomorrow.code), 'wx-sm'), /* v0.47.1: あすも傘が要れば傘の絵 */ el('span.wx-tmr-t', [d.tomorrow.label || '', d.tomorrow.tmax != null || d.tomorrow.tmin != null ? `${d.tomorrow.tmax != null ? d.tomorrow.tmax : '–'}° / ${d.tomorrow.tmin != null ? d.tomorrow.tmin : '–'}°` : '', d.tomorrow.pop != null ? `降水${d.tomorrow.pop}%` : '', weather.umbrella(d.tomorrow) === 'umbrella' ? '傘' : weather.umbrella(d.tomorrow) === 'folding' ? '折りたたみ傘' : ''].filter(Boolean).join('・'))]) : null, // v0.29.2: 翌日の予報(小さく)。v0.47: 傘が要れば一言
   ]);
 }
 
@@ -494,57 +494,57 @@ const stripRow = (strips) => { const xs = strips.filter(Boolean); return xs.leng
 
 // ================= ホーム =================
 /**
- * ホーム(v0.95・F2-10): 今日は ①アシスタントの ひとこと(topCard・記録中は そのカード)②今日やること(focusBox)③今日のコンディション ④はじめる ⑤今日のお楽しみ(tileGroup)⑥日報 / ふり返る / 話す。過去の日は 円と内訳(breakdown)。
- * 以下は v0.28 のときの説明(過去の日のホームに残る): 円と棒だけ。上の 1 行(カレンダー・‹ 日付 ›・歯車)→ 記録中のカード → 今日の内訳(円+カテゴリ別の棒・未記録の行から「何をしていた?」)。
- * v0.28 で外したもの: 気合のカード(FEATURES.KIAI)・今日のタスク・今日の予定・「今日をふり返る」・同期と書き出しの 1 行(→ 歯車の赤い点と 設定 の先頭)。
- * 秒の更新は textContent だけ、状態が変わったら描き直す。
+ * ホーム(v0.95・F2-10): 今日は①アシスタントのひとこと(topCard・記録中はそのカード)②今日やること(focusBox)③今日のコンディション④はじめる⑤今日のお楽しみ(tileGroup)⑥日報 / ふり返る / 話す。過去の日は円と内訳(breakdown)。
+ * 以下はv0.28のときの説明(過去の日のホームに残る): 円と棒だけ。上の1行(カレンダー・‹日付 ›・歯車)→ 記録中のカード → 今日の内訳(円+カテゴリ別の棒・未記録の行から「何をしていた?」)。
+ * v0.28で外したもの: 気合のカード(FEATURES.KIAI)・今日のタスク・今日の予定・「今日をふり返る」・同期と書き出しの1行(→ 歯車の赤い点と設定の先頭)。
+ * 秒の更新はtextContentだけ、状態が変わったら描き直す。
  */
 export function renderNow(view, ctx, dateArg = null) {
   clear(view);
   ctx.setTick(null);
   if (!store.state.data.meta.setupAt) return setupGate(view, ctx);
   const e = effNow();
-  // v0.16: 過去の日も見られる(左にスワイプ・‹ で前の日、右にスワイプ・› で次の日、「今日」でいつでも戻る)。未来は見ない
+  // v0.16: 過去の日も見られる(左にスワイプ・‹で前の日、右にスワイプ・› で次の日、「今日」でいつでも戻る)。未来は見ない
   const date = typeof dateArg === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateArg) && dateArg < e.date ? dateArg : e.date;
   const isToday = date === e.date;
   const v = isToday ? e : { date, min: 1440 + dayCut(S(), date) }; // 過去の日は1日ぜんぶ(切れ目まで)
   const rerender = () => renderNow(view, ctx, isToday ? null : date);
   const goDate = (d) => ctx.go('now', d >= e.date ? undefined : d);
   const o = isToday ? log.openEntry(E()) : null;
-  // v0.72: ポモドーロが走っていれば タイマーのカード、そうでなければ ふつうの記録中のカード(v0.73: タイマーの間は 記録に触らない・終わったら 確かめてから記録)
+  // v0.72: ポモドーロが走っていればタイマーのカード、そうでなければふつうの記録中のカード(v0.73: タイマーの間は記録に触らない・終わったら確かめてから記録)
   const hero = isToday ? (pomoCard({ rerender, ctx }) || (o ? recordingCard(o, e, rerender) : null)) : null;
-  // v0.18: 設定はタブから外し、ホーム右上の歯車に(タブは 日記 に)
+  // v0.18: 設定はタブから外し、ホーム右上の歯車に(タブは日記に)
   const gear = el('button.btn.sm.ghost.gear', { type: 'button', 'aria-label': '設定', title: '設定', onclick: () => ctx.go('settings') }, svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [svg('circle', { cx: 12, cy: 12, r: 3 }), svg('path', { d: 'M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z' })]));
   if (attentionItems().length) { gear.append(el('i.badge', { 'aria-hidden': 'true' })); gear.setAttribute('aria-label', '設定(お知らせあり)'); } // v0.28: 未同期・予定が古い・控えの書き出し → 赤い点(中身は設定の先頭)
   const head = headBar({
     left: [calButton(() => calendarSheet(date, e.date, goDate)), isToday ? null : el('button.btn.sm', { type: 'button', onclick: () => goDate(e.date) }, '今日')].filter(Boolean), // v0.28・FB ②: ホームにもカレンダーの印(過去の日のホームへ)
     center: dateNav(date, { prev: () => goDate(addDays(date, -1)), next: isToday ? null : () => goDate(addDays(date, 1)) }),
-    right: [gear], // v0.71: 電車・天気・♪ は 上の 1 行から「いま知りたいこと」のタイルへ
+    right: [gear], // v0.71: 電車・天気・♪ は上の1行から「いま知りたいこと」のタイルへ
   });
   let swipe = null;
-  const home = el('section.home', { ontouchstart: (ev) => { const t = ev.touches[0]; swipe = { x: t.clientX, y: t.clientY }; }, ontouchend: (ev) => { // v0.39(実機 FB「チップをスクロールすると昨日に移る」): キャッチアップの中から始まった触りは日付を動かさない
+  const home = el('section.home', { ontouchstart: (ev) => { const t = ev.touches[0]; swipe = { x: t.clientX, y: t.clientY }; }, ontouchend: (ev) => { // v0.39(実機FB「チップをスクロールすると昨日に移る」): キャッチアップの中から始まった触りは日付を動かさない
     if (!swipe) return;
     const t = ev.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
     swipe = null;
     if (Math.abs(dx) >= 70 && Math.abs(dy) < 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { if (dx < 0) goDate(addDays(date, -1)); else if (!isToday) goDate(addDays(date, 1)); } // 左へスワイプ=前の日・右へ=次の日
   } }, [
     head,
-    // v0.95(ユーザー要望「次はこれ は 廃止。ホームは 今日やること / 知っておく情報 / はじめる機能 / 今日のお楽しみ情報 が 一目で 分かる 固定の 4 区画に」): ①アシスタントの ひとこと(記録中は そのカード)→ ②今日やること → ③今日のコンディション(電車・天気・睡眠)→ ④はじめる(記録・ポモドーロ・BGM・英単語)→ ⑤今日のお楽しみ(今日の一杯・記事・小説と図録)。以下は v0.71 の説明:
-    // v0.71(ユーザー要望「開けば 次に何をやるか分かり、すぐ取りかかりたくなる画面に」): 今日は ①次はこれ(アシスタントの顔と吹き出し・記録中は そのカード)→ ②今日がんばること(作業の進み・期限のタスク・習慣)
-    //   → ③いま知りたいこと(電車・天気・BGM・記事 のタイル)→ ④小説と図録の進み・日報 / ふり返る / 話す。円と内訳・キャッチアップの折りたたみ・BGM の 1 行は 今日のホームから外した(過去の日は これまでどおり 円と内訳)
+    // v0.95(ユーザー要望「次はこれは廃止。ホームは今日やること / 知っておく情報 / はじめる機能 / 今日のお楽しみ情報が一目で分かる固定の4区画に」): ①アシスタントのひとこと(記録中はそのカード)→ ②今日やること → ③今日のコンディション(電車・天気・睡眠)→ ④はじめる(記録・ポモドーロ・BGM・英単語)→ ⑤今日のお楽しみ(今日の一杯・記事・小説と図録)。以下はv0.71の説明:
+    // v0.71(ユーザー要望「開けば次に何をやるか分かり、すぐ取りかかりたくなる画面に」): 今日は①次はこれ(アシスタントの顔と吹き出し・記録中はそのカード)→ ②今日がんばること(作業の進み・期限のタスク・習慣)
+    //   → ③いま知りたいこと(電車・天気・BGM・記事のタイル)→ ④小説と図録の進み・日報 / ふり返る / 話す。円と内訳・キャッチアップの折りたたみ・BGMの1行は今日のホームから外した(過去の日はこれまでどおり円と内訳)
     ...(isToday ? [
-      // v0.108(実機FB「はじめるは使わないので廃止」「ステータスとアシスタントを合体」): 上から ①時間の帯 → (記録中/タイマー中だけ そのカード)→ ②今日やること
+      // v0.108(実機FB「はじめるは使わないので廃止」「ステータスとアシスタントを合体」): 上から①時間の帯 → (記録中/タイマー中だけそのカード)→ ②今日やること
       //   → ③アシスタント(顔を押すとステータス。下にLvとHP/MP)→ 今日のコンディション → メニューの行。記録を始めるのは右下の＋、ポモドーロは「作業のおとも」の中
       stageBar(rerender),
       hero ? el('section.nx-card.rec', [hero.node]) : null,
-      focusBox(e, rerender, ctx), // 今日やること: 作業の進み・期限のタスク・今日の習慣(F5-15)を 1 枚に
+      focusBox(e, rerender, ctx), // 今日やること: 作業の進み・期限のタスク・今日の習慣(F5-15)を1枚に
       topCard(ctx),
       tileGroup('今日のコンディション', [trainTile(ctx), weatherTile(ctx), sleepTile()], null, 'cond'),
       homeMenu(ctx, rerender),
       buddyActs(ctx),
       S().brief?.enabled !== false && ctx.openBrief && !buddyOn() ? el('button.btn.sm.ghost.brief-link', { type: 'button', onclick: () => ctx.openBrief() }, '日報をもう一度 ›') : null, // v0.55・F21: 閉じたあとでも見直せる(いまの時点で作り直す)
     ] : [
-      bgmStrip(date, rerender), breakdown(v, rerender, { isToday, ctx }), // 過去の日: その日に流した BGM の 1 行+円と内訳
+      bgmStrip(date, rerender), breakdown(v, rerender, { isToday, ctx }), // 過去の日: その日に流したBGMの1行+円と内訳
     ]),
   ].filter(Boolean));
   view.append(home);
@@ -560,8 +560,8 @@ export function renderNow(view, ctx, dateArg = null) {
   });
 }
 /**
- * アシスタントの顔と吹き出し(止めていれば無し)。v0.107 で ホームの 下(メニューの あと)へ 移した: 開いて まず 読むものを 無くす(実機 FB「文言を 読むのも 面倒」)。
- * v0.71〜v0.94 の「次はこれ」は 廃止(v0.95)。v0.95〜v0.106 は いちばん上の カード(記録中は その下に 記録中のカード)だった
+ * アシスタントの顔と吹き出し(止めていれば無し)。v0.107でホームの下(メニューのあと)へ移した: 開いてまず読むものを無くす(実機FB「文言を読むのも面倒」)。
+ * v0.71〜v0.94の「次はこれ」は廃止(v0.95)。v0.95〜v0.106はいちばん上のカード(記録中はその下に記録中のカード)だった
  */
 function topCard(ctx) {
   const head = buddyHead(ctx), vit = rpgVitalsRow(() => openStatus(ctx, () => ctx.redraw())); // v0.108: 顔の下にLvとHP/MP(押すとステータス)。ホームの「今日のコンディション」の帯(rpgStrip)は無くした
@@ -570,7 +570,7 @@ function topCard(ctx) {
 const TILE_ICON = {
   pomo: () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'qt-ico' }, [svg('circle', { cx: 12, cy: 13.5, r: 7.5 }), svg('path', { d: 'M12 9.5v4l2.5 1.5M9.5 3h5M12 3v3' })]),
 };
-/** タイマーで 始める ものを えらぶ シート(v0.95 の ポモドーロのタイルの 中身。v0.107 は「はじめる」の「ほか」から・タイマーの 印が 入のとき): 期限の近いタスクや 今日の予定(next.candidates)と 作業のカテゴリ → ui-pomo.startSheet */
+/** タイマーで始めるものをえらぶシート(v0.95のポモドーロのタイルの中身。v0.107は「はじめる」の「ほか」から・タイマーの印が入のとき): 期限の近いタスクや今日の予定(next.candidates)と作業のカテゴリ → ui-pomo.startSheet */
 function pomoPick(n, rerender) {
   const dot = (id) => el('i.dot', { style: { background: catOf(id).color }, 'aria-hidden': 'true' });
   sheet((close) => {
@@ -579,9 +579,9 @@ function pomoPick(n, rerender) {
     const others = next.workCategories(S()).filter((c) => !used.has(c.id));
     const go = (categoryId, taskId = null) => { close(); startSheet({ categoryId, taskId, after: rerender }); };
     return [
-      el('h2', 'なにを やる?'),
-      el('p.muted.small', '選ぶと タイマーの確認に 進みます。'),
-      list.length ? el('div.list.nx-list', list.map((c) => el('button.nx-row', { type: 'button', 'aria-label': `${c.title} を タイマーで始める`, onclick: () => go(c.categoryId, c.taskId) }, [
+      el('h2', 'なにをやる?'),
+      el('p.muted.small', '選ぶとタイマーの確認に進みます。'),
+      list.length ? el('div.list.nx-list', list.map((c) => el('button.nx-row', { type: 'button', 'aria-label': `${c.title}をタイマーで始める`, onclick: () => go(c.categoryId, c.taskId) }, [
         el('span.nx-rmain', [el('span.nx-rt', [dot(c.categoryId), c.title]), el('span.nx-rr', c.reason)]), el('span.nx-tag', { class: `nx-tag${c.kind === 'over' || c.kind === 'soon' || c.kind === 'plan' ? ' hot' : ''}` }, next.NEXT_LABEL[c.kind] || ''),
       ]))) : null,
       others.length ? el('h3.help-h', list.length ? 'ほかの作業' : '作業') : null,
@@ -590,16 +590,16 @@ function pomoPick(n, rerender) {
     ];
   });
 }
-/** 「作業のおとも」のシートのポモドーロのタイル(v0.108。v0.107の「はじめる」の丸いボタンは廃止=実機FB「使わない」): 押すと やることをえらぶシート(pomoPick)→ タイマーの確認。使っていなければ null */
+/** 「作業のおとも」のシートのポモドーロのタイル(v0.108。v0.107の「はじめる」の丸いボタンは廃止=実機FB「使わない」): 押すとやることをえらぶシート(pomoPick)→ タイマーの確認。使っていなければnull */
 function pomoTile(rerender) {
   if (!pomoOn()) return null;
   const p = S().pomo || {};
   return el('button.qtile.pm', { type: 'button', 'aria-label': 'ポモドーロのタイマーで作業を始める', onclick: () => pomoPick(effNow(), rerender) }, [TILE_ICON.pomo(), el('span.qt-v', `${p.work || 25}分`), el('span.qt-k', 'ポモドーロ')]);
 }
 /**
- * ② 今日やること(v0.95 で 見出しを「今日がんばること」から 変え、行を 5 つまでに: 期限のタスク 3 件まで → 習慣。あふれた分は「ほか ◯ 件 ›」)。v0.71。v0.73 ユーザー要望「がんばること・タスク・習慣が とっ散らかっているので 統合を」): 1 枚のカードに
- * 今日の作業の進み(目標。無ければ 4 時間・タップで その日のレポート = 円と内訳・7 日 / 30 日 への入口)→ やること(今日が期限 / 期限切れ のタスク 5 件まで+今日の習慣。
- * どれも 左の ✓ で済ませる・右に札・名前のタップで タスク)→ 習慣の声かけ(plan.habitNudge)→ 未記録の 1 行(30 分以上・「何をしていた?」)。
+ * ②今日やること(v0.95で見出しを「今日がんばること」から変え、行を5つまでに: 期限のタスク3件まで → 習慣。あふれた分は「ほか◯件 ›」)。v0.71。v0.73ユーザー要望「がんばること・タスク・習慣がとっ散らかっているので統合を」): 1枚のカードに
+ * 今日の作業の進み(目標。無ければ4時間・タップでその日のレポート = 円と内訳・7日 / 30日への入口)→ やること(今日が期限 / 期限切れのタスク5件まで+今日の習慣。
+ * どれも左の ✓ で済ませる・右に札・名前のタップでタスク)→ 習慣の声かけ(plan.habitNudge)→ 未記録の1行(30分以上・「何をしていた?」)。
  */
 function focusBox(n, rerender, ctx) {
   const pg = next.progress({ date: n.date, nowMin: n.min, entries: E(), settings: S(), fallback: report.SOLID_WORK_MIN });
@@ -608,9 +608,9 @@ function focusBox(n, rerender, ctx) {
   const last = lastEndMin(n.date, n.min);
   const from = W && n.min >= W.start && n.min < W.end ? (last != null && n.min - last <= 360 ? last : Math.max(W.start, n.min - 360)) : null;
   const ask = un.unloggedMin >= 30 && from != null && n.min - from >= 5
-    ? el('button.fx-un', { type: 'button', onclick: () => entrySheet({ date: n.date, start: from, end: n.min, title: '何をしていた?' }, rerender) }, [el('span', `未記録 ${fmtMin(un.unloggedMin)}`), el('span.ask', `${mm(from % 1440)} から何をしていた? ›`)]) : null;
-  const prog = el('button.fx-prog', { type: 'button', 'aria-label': `今日の作業 ${fmtMinJa(pg.workMin)}(レポートを開く)`, onclick: () => reportSheet(n.date, 'day') }, [
-    el('span.fx-pk', [el('span', ['今日の作業 ', el('b', fmtMinJa(pg.workMin)), ` / ${pg.goal ? '目標 ' : ''}${fmtMinJa(pg.targetMin)}`]), el('span.fx-more', 'レポート ›')]),
+    ? el('button.fx-un', { type: 'button', onclick: () => entrySheet({ date: n.date, start: from, end: n.min, title: '何をしていた?' }, rerender) }, [el('span', `未記録${fmtMin(un.unloggedMin)}`), el('span.ask', `${mm(from % 1440)}から何をしていた? ›`)]) : null;
+  const prog = el('button.fx-prog', { type: 'button', 'aria-label': `今日の作業${fmtMinJa(pg.workMin)}(レポートを開く)`, onclick: () => reportSheet(n.date, 'day') }, [
+    el('span.fx-pk', [el('span', ['今日の作業', el('b', fmtMinJa(pg.workMin)), ` / ${pg.goal ? '目標' : ''}${fmtMinJa(pg.targetMin)}`]), el('span.fx-more', 'レポート ›')]),
     el('div.br-track', el('i', { style: { width: `${Math.round(pg.rate * 100)}%` } })),
   ]);
   const line = ({ cls = '', on = false, checkLabel, onCheck, name, color = null, meta, metaCls = '', tag, hot = false, open, openLabel = null }) => el('div.fx-row', { class: `fx-row${cls}` }, [
@@ -619,20 +619,20 @@ function focusBox(n, rerender, ctx) {
     el('span.nx-tag', { class: `nx-tag${hot ? ' hot' : ''}` }, tag),
   ]);
   // タスク: 今日が期限 → 期限切れ
-  const due = plan.dueTasks(T(), n.date, E(), { nowMin: n.min }); // v0.82・F5-18: 24 時間以内が期限(明日の この時刻までの 時刻つきも)
+  const due = plan.dueTasks(T(), n.date, E(), { nowMin: n.min }); // v0.82・F5-18: 24時間以内が期限(明日のこの時刻までの時刻つきも)
   const done = (t0) => { const t = T()[t0.id] || t0; t.doneAt = store.nowISO(); t.updatedAt = store.nowISO(); T()[t.id] = t; store.save(); sync.autoSync(); toast(t.recur ? '済み。期限を過ぎると来週の分が出ます' : '完了'); rerender(); };
   const all = [...due.today.map((t) => [t, false]), ...due.overdue.map((t) => [t, true])];
-  const TASK_MAX = 3, ROW_MAX = 6; // v0.95: 一目で 読める量に(あふれた分は タスクのタブへ)。v0.96: 外部のリストの分が入るので 6 行まで
+  const TASK_MAX = 3, ROW_MAX = 6; // v0.95: 一目で読める量に(あふれた分はタスクのタブへ)。v0.96: 外部のリストの分が入るので6行まで
   const rows = all.slice(0, TASK_MAX).map(([t, over]) => {
     const tm = plan.deadlineMin(t) != null ? ` ${t.deadline.slice(11, 16)}` : '';
-    return line({ cls: over ? '' : ' today', checkLabel: `${t.name} を完了にする`, onCheck: () => done(t), name: t.name, color: catOf(t.categoryId || 'other').color, meta: over ? `${fmtMD(t.deadline.slice(0, 10))}${tm} が期限でした` : `${plan.dueWord(t, n.date)} まで`, metaCls: over ? ' over' : '', tag: over ? '期限切れ' : '期限', hot: !over && !!tm, open: () => ctx.go('tasks') });
+    return line({ cls: over ? '' : ' today', checkLabel: `${t.name}を完了にする`, onCheck: () => done(t), name: t.name, color: catOf(t.categoryId || 'other').color, meta: over ? `${fmtMD(t.deadline.slice(0, 10))}${tm}が期限でした` : `${plan.dueWord(t, n.date)}まで`, metaCls: over ? ' over' : '', tag: over ? '期限切れ' : '期限', hot: !over && !!tm, open: () => ctx.go('tasks') });
   });
-  // v0.96・F28: 外部のタスクリストの 今日の分(タスクのあと・習慣の前)。✓ は 端末だけの 軽い印・名前のタップで 元のページ
+  // v0.96・F28: 外部のタスクリストの今日の分(タスクのあと・習慣の前)。✓ は端末だけの軽い印・名前のタップで元のページ
   for (const x of extRows(n.date, rerender)) rows.push(line({ cls: x.done ? ' ext done' : ' ext today', on: x.done, checkLabel: x.checkLabel, onCheck: x.onCheck, name: x.name, meta: x.meta, tag: x.tag, open: x.open, openLabel: `${x.name}(元のページを開く)` }));
-  // 習慣(v0.49・F5-15): ✓=済んだの印(明日はまた出る)・今日(今週)の分 / 目安・◯日続いてる・今週 m/n 日
+  // 習慣(v0.49・F5-15): ✓=済んだの印(明日はまた出る)・今日(今週)の分 / 目安・◯日続いてる・今週m/n日
   const gs = plan.goals(T(), E(), n.date, n.min, { chunk: plan.chunkOf(S()) }).filter((g) => (g.kind === 'daily' || g.kind === 'weekly') && T()[g.taskId]);
   const habits = gs.map((g) => ({ g, task: T()[g.taskId], stats: plan.habitStats(T()[g.taskId], E(), n.date) }));
-  const nudge = habits.length && !buddyOn() ? plan.habitNudge(habits, n.min, windowEndOf(n.date)) : null; // v0.76: 声かけは アシスタントが言う(ui-buddy.homeState の habit)。止めているときだけ ここに 1 行
+  const nudge = habits.length && !buddyOn() ? plan.habitNudge(habits, n.min, windowEndOf(n.date)) : null; // v0.76: 声かけはアシスタントが言う(ui-buddy.homeStateのhabit)。止めているときだけここに1行
   for (const { g, task: t, stats: st } of habits) {
     const span = g.kind === 'weekly' ? '今週' : '今日', unit = g.kind === 'weekly' ? '週' : '日';
     const meta = [
@@ -641,10 +641,10 @@ function focusBox(n, rerender, ctx) {
       st && st.week ? `今週${st.week.met}/${st.week.days}日` : null,
     ].filter(Boolean).join('・');
     const onCheck = () => { const live = T()[t.id]; if (live && live !== t) { live.checks = plan.toggleCheck(live, n.date); live.updatedAt = store.nowISO(); } else { t.checks = plan.toggleCheck(t, n.date); t.updatedAt = store.nowISO(); } store.save(); sync.autoSync(); toast(plan.isChecked(t, n.date) ? `${span}は済み(明日もまた出ます)` : '印を外しました'); rerender(); };
-    rows.push(line({ cls: g.done ? ' done' : '', on: g.checked || g.done, checkLabel: `${t.name} を${g.checked ? `${span}の済みから外す` : `${span}は済んだことにする`}`, onCheck, name: t.name, color: catOf(g.categoryId).color, meta, tag: g.kind === 'weekly' ? '毎週' : '習慣', open: () => ctx.go('tasks', 'habits') }));
+    rows.push(line({ cls: g.done ? ' done' : '', on: g.checked || g.done, checkLabel: `${t.name}を${g.checked ? `${span}の済みから外す` : `${span}は済んだことにする`}`, onCheck, name: t.name, color: catOf(g.categoryId).color, meta, tag: g.kind === 'weekly' ? '毎週' : '習慣', open: () => ctx.go('tasks', 'habits') }));
   }
-  // v0.107・F5-19(実機 FB「頭の中に あって メリハリに 無い タスクが ある。登録が 面倒」): その場で 足す 1 行。名前を 打って 確定するだけで、今日が 期限の タスクに なる(くわしくは あとで タスクのタブで)
-  const addIn = el('input.text.fx-add', { type: 'text', maxlength: 200, placeholder: '＋ やること', enterkeyhint: 'done', autocomplete: 'off', 'aria-label': 'やることを 足す(今日が 期限の タスクに なる)' });
+  // v0.107・F5-19(実機FB「頭の中にあってメリハリに無いタスクがある。登録が面倒」): その場で足す1行。名前を打って確定するだけで、今日が期限のタスクになる(くわしくはあとでタスクのタブで)
+  const addIn = el('input.text.fx-add', { type: 'text', maxlength: 200, placeholder: '＋ やること', enterkeyhint: 'done', autocomplete: 'off', 'aria-label': 'やることを足す(今日が期限のタスクになる)' });
   addIn.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229) return;
     const nm = addIn.value.replace(/\s+/g, ' ').trim();
@@ -654,11 +654,11 @@ function focusBox(n, rerender, ctx) {
     T()[id] = { id, name: nm.slice(0, 200), kind: 'duty', deadline: n.date, remainingH: 0, remainingSetAt: now, minUnit: plan.minUnitFor(0.5), categoryId: 'other', starter: '', repeat: null, note: '', doneAt: null, updatedAt: now, deletedAt: null, checks: [], noTime: false, recur: null };
     store.save(); sync.autoSync();
     rerender();
-    document.querySelector('.home .fx-add')?.focus(); // 続けて 足せるように
+    document.querySelector('.home .fx-add')?.focus(); // 続けて足せるように
   });
   const rest = Math.max(0, all.length - TASK_MAX) + Math.max(0, rows.length - ROW_MAX);
   rows.length = Math.min(rows.length, ROW_MAX);
-  if (rest > 0) rows.push(el('button.fx-rest', { type: 'button', onclick: () => ctx.go('tasks') }, `ほか ${rest} 件 ›`));
+  if (rest > 0) rows.push(el('button.fx-rest', { type: 'button', onclick: () => ctx.go('tasks') }, `ほか${rest}件 ›`));
   return el('section.group.focus-box', [
     el('h2', '今日やること'),
     el('section.card.fx-card', [
@@ -670,7 +670,7 @@ function focusBox(n, rerender, ctx) {
     ].filter(Boolean)),
   ]);
 }
-/** ホームの天気のタイル(v0.71): 絵(傘が要る日は傘)・最高 / 最低・ひとこと。タップで 天気のシート。使っていなければ null */
+/** ホームの天気のタイル(v0.71): 絵(傘が要る日は傘)・最高 / 最低・ひとこと。タップで天気のシート。使っていなければnull */
 function weatherTile(ctx) {
   const w = S().weather;
   if (!w || !w.enabled || !Array.isArray(w.regions) || !w.regions.length) return null;
@@ -682,15 +682,15 @@ function weatherTile(ctx) {
     ico.replaceChildren(weatherIcon(u ? 'umbrella' : d ? weather.iconKey(d.code) : 'none', 'qt-ico'));
     v.textContent = d ? `${d.tmax != null ? d.tmax : '–'}° / ${d.tmin != null ? d.tmin : '–'}°` : '天気';
     k.textContent = u === 'umbrella' ? '傘が要ります' : u === 'folding' ? '折りたたみ傘を' : (d && d.label) || r.name;
-    b.className = `qtile wx k-${u ? 'umbrella' : d ? weather.iconKey(d.code) : 'none'}`; // v0.73: 天気の種類で 絵と地の色(晴れ=橙・雨と傘=青・雪=水色・雷=紫・くもり=灰)
+    b.className = `qtile wx k-${u ? 'umbrella' : d ? weather.iconKey(d.code) : 'none'}`; // v0.73: 天気の種類で絵と地の色(晴れ=橙・雨と傘=青・雪=水色・雷=紫・くもり=灰)
   };
   paint(wxCache()[r.id]?.data || null);
   loadWeather(r, (nd) => { if (b.isConnected) paint(nd); });
   return b;
 }
 /**
- * タイルの 1 区画(v0.95・F2-10): 見出しと 横に並ぶタイル(使っているものだけ)。1 つも無ければ 区画ごと 出さない。5 つ以上は 3 列の 2 段。extra は タイルの下に足す行(小説と図録)。
- * 区画は 3 つ: 今日のコンディション(電車・天気・睡眠)/ はじめる(記録・ポモドーロ・BGM・英単語)/ 今日のお楽しみ(今日の一杯・記事)。v0.71〜v0.94 は「いま知りたいこと」の 1 区画だった
+ * タイルの1区画(v0.95・F2-10): 見出しと横に並ぶタイル(使っているものだけ)。1つも無ければ区画ごと出さない。5つ以上は3列の2段。extraはタイルの下に足す行(小説と図録)。
+ * 区画は3つ: 今日のコンディション(電車・天気・睡眠)/ はじめる(記録・ポモドーロ・BGM・英単語)/ 今日のお楽しみ(今日の一杯・記事)。v0.71〜v0.94は「いま知りたいこと」の1区画だった
  */
 function tileGroup(title, tiles, extra = null, cls = '') {
   const xs = tiles.filter(Boolean);
@@ -698,19 +698,19 @@ function tileGroup(title, tiles, extra = null, cls = '') {
   return el('section.group.quick-box', { class: `group quick-box${cls ? ` ${cls}` : ''}` }, [el('h2', title), xs.length ? el('div.quick-row', { class: `quick-row${xs.length > 4 ? ' two' : ''}` }, xs) : null, extra].filter(Boolean));
 }
 /**
- * ホームの メニュー(v0.104・F2-11): 「作業のおとも」(BGM・英単語)と「今日のお楽しみ」(今日の一杯・記事・ジャケット・小説と図録)を、1 行ずつの 入口に。
- * 行の 右には いまの様子を 短く(タイルの 大きい文字を 2 つまで)。押すと シートが 開き、中に これまでの タイルが 並ぶ。使っているものが 無い行は 出さない
+ * ホームのメニュー(v0.104・F2-11): 「作業のおとも」(BGM・英単語)と「今日のお楽しみ」(今日の一杯・記事・ジャケット・小説と図録)を、1行ずつの入口に。
+ * 行の右にはいまの様子を短く(タイルの大きい文字を2つまで)。押すとシートが開き、中にこれまでのタイルが並ぶ。使っているものが無い行は出さない
  */
 function homeMenu(ctx, rerender) {
-  const aid = () => [pomoTile(rerender), bgmTile(rerender), vocabTile(rerender), thumbTile()].filter(Boolean); // thumbTile(v0.107・F33): YouTube の サムネイル
+  const aid = () => [pomoTile(rerender), bgmTile(rerender), vocabTile(rerender), thumbTile()].filter(Boolean); // thumbTile(v0.107・F33): YouTubeのサムネイル
   const fun = () => tileGroup('今日のお楽しみ', [drinkTile(ctx, rerender), feedTile(rerender, buddyOn() ? `${buddyName()}が集めた記事` : 'キャッチアップ'), jacketTile()], stripRow([questStrip(), artStrip()]));
   const brief = (nodes) => nodes.map((t) => (t.querySelector('.qt-v, .q-s-label')?.textContent || '').trim()).filter(Boolean).slice(0, 2).join('・');
   const open = (title, build) => sheet((close) => {
     const box = el('div.home-more', build());
-    box.addEventListener('click', (ev) => { if (ev.target.closest('button')) close(); }); // タイルを 押したら(その先の シートや 画面が 開いたあとで)この一覧は 閉じる
+    box.addEventListener('click', (ev) => { if (ev.target.closest('button')) close(); }); // タイルを押したら(その先のシートや画面が開いたあとで)この一覧は閉じる
     return [el('div.row', [el('h2.grow', title), el('button.btn.sm.ghost', { type: 'button', onclick: close }, '閉じる')]), box];
   }, null, { cls: 'home-more-sheet' });
-  const row = (label, val, fn) => el('button.home-row', { type: 'button', 'aria-label': `${label}を 開く`, onclick: fn }, [el('span.hr-l', label), el('span.hr-v', val), el('span.hr-c', { 'aria-hidden': 'true' }, '›')]);
+  const row = (label, val, fn) => el('button.home-row', { type: 'button', 'aria-label': `${label}を開く`, onclick: fn }, [el('span.hr-l', label), el('span.hr-v', val), el('span.hr-c', { 'aria-hidden': 'true' }, '›')]);
   const a0 = aid(), f0 = fun();
   const rows = [
     a0.length ? row('作業のおとも', a0.map((t) => (t.querySelector('.qt-k')?.textContent || '').trim()).filter(Boolean).join('・'), () => open('作業のおとも', () => [el('div.quick-row', aid())])) : null,
@@ -718,10 +718,10 @@ function homeMenu(ctx, rerender) {
   ].filter(Boolean);
   return rows.length ? el('section.group.home-menu', rows) : null;
 }
-/** 描き直しが要る状態のキー: 記録中の id / 直近の記録の終わり / 分(内訳は分ごとに動く) */
+/** 描き直しが要る状態のキー: 記録中のid / 直近の記録の終わり / 分(内訳は分ごとに動く) */
 function homeKey(n) {
   const o = log.openEntry(E());
-  return (o ? 'rec:' + o.id : 'idle') + (store.state.local.pomo ? ':pm' : '') + ':' + Math.floor(n.min / 5); // v0.73: ポモドーロの始まり / 片づけ でも描き直す
+  return (o ? 'rec:' + o.id : 'idle') + (store.state.local.pomo ? ':pm' : '') + ':' + Math.floor(n.min / 5); // v0.73: ポモドーロの始まり / 片づけでも描き直す
 }
 
 
@@ -732,24 +732,24 @@ function recordingCard(o, n, rerender) {
   const elapsed = el('b.now-timer', fmtMinJa(log.elapsedMin(o, n.date, n.min)));
   const sub = el('span.sub.muted', subText(n));
   function subText(m) {
-    if (!o.plannedMin) return `${o.start} から${o.date !== m.date ? '(前日)' : ''}・タップで直す`;
+    if (!o.plannedMin) return `${o.start}から${o.date !== m.date ? '(前日)' : ''}・タップで直す`;
     const left = o.plannedMin - log.elapsedMin(o, m.date, m.min);
     return left > 0 ? `あと${left}分で区切り(${mm(hm(o.start) + o.plannedMin)})` : '区切りの時間です';
   }
-  // v0.31(F1-20 改): カテゴリにほかの種別があるときだけ、種別のチップ(趣味 / 作業)。タップでこの記録の種別を変える
-  const kc = kindChips(c, o.asKind || null, (v) => { commit(log.update(E(), o.id, { asKind: v }, LCTX), '種別の変更'); sync.autoSync(); toast(`${c.name} を${kindNameOf(v || c.kind) || ''}として記録`); });
+  // v0.31(F1-20改): カテゴリにほかの種別があるときだけ、種別のチップ(趣味 / 作業)。タップでこの記録の種別を変える
+  const kc = kindChips(c, o.asKind || null, (v) => { commit(log.update(E(), o.id, { asKind: v }, LCTX), '種別の変更'); sync.autoSync(); toast(`${c.name}を${kindNameOf(v || c.kind) || ''}として記録`); });
   const asRow = kc ? el('div.countas-row', kc) : null;
-  const hint = store.entryRole(S(), o).work ? resumeHint({ taskId: o.taskId || null, categoryId: o.categoryId }, o.id) : null; // v0.106・F32-4: 前回の セーブ(無ければ タスクの 最初の一歩)
+  const hint = store.entryRole(S(), o).work ? resumeHint({ taskId: o.taskId || null, categoryId: o.categoryId }, o.id) : null; // v0.106・F32-4: 前回のセーブ(無ければタスクの最初の一歩)
   const node = el('section.now-card.big', { style: { borderLeftColor: c.color } }, [
     el('button.now-main', { type: 'button', onclick: () => editEntrySheet(o.id, n, rerender) }, [el('b', t ? t.name : c.name), elapsed, sub]),
-    el('div.row.hero-btns', [el('button.btn.sm', { type: 'button', onclick: () => chipsSheet(n, rerender, 'now') }, '別のことへ'), el('button.btn.sm.primary', { type: 'button', onclick: () => { if (store.entryRole(S(), o).work) stopSheet(o, rerender); else { stopRecording(); rerender(); } } }, o.plannedMin && log.elapsedMin(o, n.date, n.min) >= o.plannedMin ? '区切る' : '終わる')]), // v0.76: 作業は 確かめてから閉じる
+    el('div.row.hero-btns', [el('button.btn.sm', { type: 'button', onclick: () => chipsSheet(n, rerender, 'now') }, '別のことへ'), el('button.btn.sm.primary', { type: 'button', onclick: () => { if (store.entryRole(S(), o).work) stopSheet(o, rerender); else { stopRecording(); rerender(); } } }, o.plannedMin && log.elapsedMin(o, n.date, n.min) >= o.plannedMin ? '区切る' : '終わる')]), // v0.76: 作業は確かめてから閉じる
     asRow,
     hint ? el('p.now-resume', hint) : null,
   ].filter(Boolean));
   return { node, tick: (m) => { elapsed.textContent = fmtMinJa(log.elapsedMin(o, m.date, m.min)); sub.textContent = subText(m); } };
 }
 
-/** 直近の記録の終わり(分)。今日の閉じた記録のうち now より前の最後。無ければ null */
+/** 直近の記録の終わり(分)。今日の閉じた記録のうちnowより前の最後。無ければnull */
 function lastEndMin(date, nowMin) {
   const last = log.entriesOf(E(), date).filter((x) => x.end != null && hm(x.end) <= nowMin).pop();
   return last ? hm(last.end) : null;
@@ -762,7 +762,7 @@ function defaultStart(date, nowMin) {
   return Math.max(0, Math.max(w ? w.start : 0, nowMin - 60));
 }
 
-/** 今日の内訳: 1日の円(中央は今日の記録の合計)+ カテゴリ別の一覧(棒つき・未記録も)。行のタップで そのカテゴリを後から記録 */
+/** 今日の内訳: 1日の円(中央は今日の記録の合計)+ カテゴリ別の一覧(棒つき・未記録も)。行のタップでそのカテゴリを後から記録 */
 function breakdown(n, rerender, { isToday = true, ctx = null } = {}) {
   const W = windowFor(S(), n.date);
   const totals = log.totalsByCategory(E(), n.date, n.min);
@@ -779,7 +779,7 @@ function breakdown(n, rerender, { isToday = true, ctx = null } = {}) {
     el('i.dot', { style: { background: r.c.color } }), el('span.cname', r.c.name), el('span.cval', fmtMin(r.min)),
     el('span.cbar', el('i', { style: { width: `${Math.round((r.min / max) * 100)}%`, background: r.c.color } })),
   ]));
-  // 未記録の行(v0.15.2): ここが「何をしていた?」の入口。作業時間帯の中なら 最後の記録の終わり(6時間以内)〜いま を記録するシート。過去の日はタイムラインで埋める(v0.16)
+  // 未記録の行(v0.15.2): ここが「何をしていた?」の入口。作業時間帯の中なら最後の記録の終わり(6時間以内)〜いまを記録するシート。過去の日はタイムラインで埋める(v0.16)
   if (un.unloggedMin >= 15) {
     const last = lastEndMin(n.date, n.min);
     const inWin = isToday && W && n.min >= W.start && n.min < W.end;
@@ -787,18 +787,18 @@ function breakdown(n, rerender, { isToday = true, ctx = null } = {}) {
     const can = (from != null && n.min - from >= 5) || (!isToday && ctx);
     const onclick = !can ? null : isToday ? () => entrySheet({ date: n.date, start: from, end: n.min, title: '何をしていた?' }, rerender) : () => ctx.go('timeline', n.date);
     list.push(el(can ? 'button.crow.unlogged' : 'div.crow.muted', { type: can ? 'button' : null, onclick }, [
-      el('i.dot', { style: { background: 'var(--track)' } }), el('span.cname', can ? [`未記録`, el('span.ask', isToday ? `${mm(from % 1440)} から何をしていた? ›` : 'カレンダーで埋める ›')] : '未記録'), el('span.cval', fmtMin(un.unloggedMin)),
+      el('i.dot', { style: { background: 'var(--track)' } }), el('span.cname', can ? [`未記録`, el('span.ask', isToday ? `${mm(from % 1440)}から何をしていた? ›` : 'カレンダーで埋める ›')] : '未記録'), el('span.cval', fmtMin(un.unloggedMin)),
       el('span.cbar', el('i', { style: { width: `${Math.min(100, Math.round((un.unloggedMin / max) * 100))}%`, background: 'var(--line)' } })),
     ]));
   }
-  // 円のタップでその日のレポート(v0.15.3: 小ボタンは廃止)。v0.28(実機 FB ①): 「昨日のふり返り」の札と「レポート ›」の文字は廃止(導線は ふり返りタブ の「レポートをすべて見る ›」)
+  // 円のタップでその日のレポート(v0.15.3: 小ボタンは廃止)。v0.28(実機FB ①): 「昨日のふり返り」の札と「レポート ›」の文字は廃止(導線はふり返りタブの「レポートをすべて見る ›」)
   const wrap = pie ? pie.querySelector('.pie-wrap') : el('div.pie-wrap.empty', { style: { width: '220px', height: '220px' } }, center);
   wrap.classList.add('tap');
   wrap.setAttribute('role', 'button'); wrap.setAttribute('tabindex', '0'); wrap.setAttribute('aria-label', 'レポートを開く');
   const openReport = () => reportSheet(n.date, 'day');
   wrap.addEventListener('click', openReport);
   wrap.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openReport(); } });
-  // 1日の目標(v0.17・F3-11): 決めてあれば円の下に「作業 ◯ / 目標 ◯」の細いメーター(ダラダラの上限も)。数字は副文、主役は円のまま
+  // 1日の目標(v0.17・F3-11): 決めてあれば円の下に「作業◯ / 目標◯」の細いメーター(ダラダラの上限も)。数字は副文、主役は円のまま
   const gl = S().goals || {};
   const drift = roles.drift;
   const goalRow = (label, val, target, over) => el('div.goal-line', { class: `goal-line${over ? ' over' : ''}` }, [el('span.gl-k', label), el('span.meter', el('i', { style: { width: `${Math.min(100, Math.round((val / Math.max(1, target)) * 100))}%` } })), el('span.gl-v', `${fmtMin(val)} / ${fmtMin(target)}`)]);
@@ -808,14 +808,14 @@ function breakdown(n, rerender, { isToday = true, ctx = null } = {}) {
   return el('section.breakdown', [
     wrap,
     goalLines.length ? el('div.goal-lines', goalLines) : null,
-    list.length ? el('div.crows', list) : el('p.muted.small.center', 'カレンダーのタブの ＋ か、未記録の所をタップして 足せます。'),
+    list.length ? el('div.crows', list) : el('p.muted.small.center', 'カレンダーのタブの ＋ か、未記録の所をタップして足せます。'),
   ]);
 }
 
 /**
  * 記録のシート(v0.15): 上の切替「時刻を決めて / いまから」。
  * 時刻を決めて(既定・記録中でないとき): 開始(最後の記録の終わり)〜終了(いま)を先に見せ、カテゴリをタップするとその時間を記録する(1タップ)。終了を「なし」にすると、その時刻から記録中にする。
- * いまから(記録中のときの既定): タップで即開始(連続記録)。SNS・動画は「あと何分?」。チップの長押し(PC は右クリック)= そのカテゴリを時刻を決めて記録。
+ * いまから(記録中のときの既定): タップで即開始(連続記録)。SNS・動画は「あと何分?」。チップの長押し(PCは右クリック)= そのカテゴリを時刻を決めて記録。
  */
 function chipsSheet(n0, rerender, mode0 = null, opts = {}) {
   const n = effNow();
@@ -831,7 +831,7 @@ function chipsSheet(n0, rerender, mode0 = null, opts = {}) {
   st.addEventListener('click', () => setTimeout(mark, 0));
   const timeBox = el('div.timebox', [el('div.row.field', [el('span.label', 'いつ'), st, el('span', '〜'), en]), candChips]);
   const noteIn = el('input.text.note-in', { type: 'text', placeholder: 'メモ', maxlength: 200, autocomplete: 'off', 'aria-label': 'メモ' }); // v0.23.1: どの記録にもメモ
-  const pick = (cid, taskId = null, asKind = null) => { // asKind: v0.31 どの種別のタブから押したか(ほかの種別のときだけ)
+  const pick = (cid, taskId = null, asKind = null) => { // asKind: v0.31どの種別のタブから押したか(ほかの種別のときだけ)
     const note = noteIn.value.trim();
     if (mode === 'now') {
       close();
@@ -842,7 +842,7 @@ function chipsSheet(n0, rerender, mode0 = null, opts = {}) {
     const s0 = fixTime(hm(st.value), n.min, n.date); // 深夜(切れ目の前)は実効の日の24:xx(v0.17・v0.45: 切れ目より前の時刻も)
     if (s0 == null) { toast('開始を選んでください'); return; }
     try {
-      const tidy = st.value === st0 && en.value === en0; // 既定の時刻のままなら すき間を吸収、時計で変えたらそのまま(v0.24)
+      const tidy = st.value === st0 && en.value === en0; // 既定の時刻のままならすき間を吸収、時計で変えたらそのまま(v0.24)
       if (!en.value) { if (s0 > n.min) { toast('未来の時刻は選べません'); return; } close(); startCategory(cid, s0, { taskId, note, tidy, asKind }); rerender(); return; }
       close(); addClosed({ date: n.date, startMin: s0, endMin: fixTime(hm(en.value), n.min, n.date), categoryId: cid, taskId, note, tidy, asKind }); rerender();
     } catch (err) { toast(err.message); }
@@ -856,7 +856,7 @@ function chipsSheet(n0, rerender, mode0 = null, opts = {}) {
       onpointerup: () => clearTimeout(timer), onpointercancel: () => clearTimeout(timer), onpointerleave: () => clearTimeout(timer),
     }, [el('span.dot', { style: { background: c.color }, 'aria-hidden': 'true' }), label]);
   };
-  const lastCid = o ? o.categoryId : (log.entriesOf(E(), n.date).filter((x) => x.end != null).pop()?.categoryId || null); // v0.28.1: 種別のタブは 記録中(か直前)のカテゴリの種別から
+  const lastCid = o ? o.categoryId : (log.entriesOf(E(), n.date).filter((x) => x.end != null).pop()?.categoryId || null); // v0.28.1: 種別のタブは記録中(か直前)のカテゴリの種別から
   const chips = groupedChips(cats(), (c) => chip(c, c.name, () => kindAskSheet(c, (ak) => pick(c.id, null, ak)), o && o.categoryId === c.id && !o.taskId), { current: lastCid });
   // タスクのチップ(v0.11): 目安のあるタスクをそのまま記録できる(紐づけ)
   const gs = plan.goals(T(), E(), n.date, n.min, { chunk: plan.chunkOf(S()) }).filter((g) => T()[g.taskId] && g.kind !== 'todo' && !g.noTime); // 時間を計らないもの(v0.17)はチップに出さない
@@ -864,7 +864,7 @@ function chipsSheet(n0, rerender, mode0 = null, opts = {}) {
   const title = el('h2', '');
   const seg = el('div.seg', [['timed', '時刻を決めて'], ['now', 'いまから']].map(([k, label]) => el('button', { type: 'button', class: k === mode ? 'active' : '', onclick: (e) => { mode = k; seg.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === e.currentTarget)); show(); } }, label)));
   const show = () => {
-    title.textContent = mode === 'timed' ? 'いつ、何をしていた?' : (o ? `${catOf(o.categoryId).name} を記録中。次は?` : (opts.title || 'いま何してる?')); // opts.title: 気合のあと(v0.25)
+    title.textContent = mode === 'timed' ? 'いつ、何をしていた?' : (o ? `${catOf(o.categoryId).name}を記録中。次は?` : (opts.title || 'いま何してる?')); // opts.title: 気合のあと(v0.25)
     timeBox.hidden = mode !== 'timed';
   };
   show();
@@ -881,7 +881,7 @@ function chipsSheet(n0, rerender, mode0 = null, opts = {}) {
   ]; });
 }
 
-/** ダラダラの区切り(F4-5): 終了予定を記録に持たせ、ホームの記録中カードで「あと ◯分で区切り」を出す */
+/** ダラダラの区切り(F4-5): 終了予定を記録に持たせ、ホームの記録中カードで「あと◯分で区切り」を出す */
 function driftSheet(c, n0, rerender, note = '', asKind = null) {
   const go = (min) => { startCategory(c.id, null, { plannedMin: min, note, asKind }); rerender(); };
   sheet((close) => [
@@ -892,16 +892,16 @@ function driftSheet(c, n0, rerender, note = '', asKind = null) {
 }
 
 /**
- * カテゴリのチップ(v0.28.1・実機 FB ⑤「カテゴリが増えるほど煩雑」): 種別が 2 つ以上あり、カテゴリが 8 つ以上(store.KIND_FILTER_MIN)なら、上に種別のタブを出して選んだ種別のカテゴリだけを並べる。少なければ従来どおり全部。
- * cats=出すカテゴリ(順のまま)、chipOf(c)=チップ要素(呼ぶ側が on の印や長押しを付ける。data-id を付けておくと .chip の on を付け替えやすい)。current の種別のタブから始める(無ければ先頭)。
+ * カテゴリのチップ(v0.28.1・実機FB ⑤「カテゴリが増えるほど煩雑」): 種別が2つ以上あり、カテゴリが8つ以上(store.KIND_FILTER_MIN)なら、上に種別のタブを出して選んだ種別のカテゴリだけを並べる。少なければ従来どおり全部。
+ * cats=出すカテゴリ(順のまま)、chipOf(c)=チップ要素(呼ぶ側がonの印や長押しを付ける。data-idを付けておくと .chipのonを付け替えやすい)。currentの種別のタブから始める(無ければ先頭)。
  * 記録のシート・記録のカテゴリ・予定・途中から別のこと・かんたん追加(ui-tasks)で共通
  */
 export function groupedChips(cats, chipOf, { current = null, small = false, label = 'カテゴリ' } = {}) {
-  // v0.30(F1-21): ★ を付けたカテゴリの束を先頭のタブに。★ があれば ★ から始める(無ければ current の種別のタブから)
+  // v0.30(F1-21): ★ を付けたカテゴリの束を先頭のタブに。★ があれば ★ から始める(無ければcurrentの種別のタブから)
   const groups = store.kindGroups(S(), cats, { fav: true });
   const row = el(`div.chips${small ? '.small' : ''}`, { role: 'group', 'aria-label': label });
   if (!store.needsKindFilter(groups)) { row.append(...cats.map((c) => chipOf(c))); return row; }
-  let kid = groups.some((g) => g.fav) ? 'fav' : (groups.find((g) => g.cats.some((c) => c.id === current)) || groups[0]).id; // ★ があれば必ず ★ から(探す手間を減らすのが目的。他の種別は 1 タップ)
+  let kid = groups.some((g) => g.fav) ? 'fav' : (groups.find((g) => g.cats.some((c) => c.id === current)) || groups[0]).id; // ★ があれば必ず ★ から(探す手間を減らすのが目的。他の種別は1タップ)
   const tabs = el('div.ktabs', { role: 'tablist', 'aria-label': '種別で絞る' }, groups.map((g) => el('button.ktab', { type: 'button', role: 'tab', class: `ktab${g.fav ? ' fav' : ''}`, 'aria-label': g.fav ? 'お気に入り' : null, 'aria-selected': g.id === kid ? 'true' : 'false', dataset: { kind: g.id }, onclick: () => { kid = g.id; draw(); } }, [g.name, el('span.kn', String(g.cats.length))])));
   const draw = () => { clear(row); row.append(...groups.find((g) => g.id === kid).cats.map((c) => chipOf(c))); tabs.querySelectorAll('.ktab').forEach((b) => b.setAttribute('aria-selected', b.dataset.kind === kid ? 'true' : 'false')); };
   draw();
@@ -913,7 +913,7 @@ function catChipPicker(initial, onPick) {
   return node;
 }
 
-// ---- 予定(v0.23・F12): 朝に自分で置く。同じレーンに枠線だけ。入口は タイムラインの未来の空き(ここに予定)・ホームの「今日の予定」・明日以降はタイムラインの › ----
+// ---- 予定(v0.23・F12): 朝に自分で置く。同じレーンに枠線だけ。入口はタイムラインの未来の空き(ここに予定)・ホームの「今日の予定」・明日以降はタイムラインの › ----
 const PB = () => (store.state.data.planBlocks = store.state.data.planBlocks || {});
 function savePlanBlocks() { store.save(); sync.autoSync(); }
 /** 予定を置く / 直す(F12-1): カテゴリ(かタスク)と時間だけ。o = { date, id?(直す), start?, end?(分) } */
@@ -930,10 +930,10 @@ export function planSheet(o, rerender) {
   const sel = el('select', [el('option', { value: '' }, 'タスクを決めない'), ...tasks.map((t) => el('option', { value: t.id, selected: t.id === taskId }, t.name))]);
   sel.addEventListener('change', () => { taskId = sel.value || null; const t = taskId ? T()[taskId] : null; if (t?.categoryId && cats().some((c) => c.id === t.categoryId)) { cid = t.categoryId; picker.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x.dataset.id === cid)); } });
   const prev = addDays(o.date, -1), lastWk = addDays(o.date, -7);
-  const copyFrom = (from) => { const r = plan.copyPlan(PB(), from, o.date, { uid: store.uid, nowISO: store.nowISO }); store.state.data.planBlocks = r.blocks; savePlanBlocks(); toast(r.copied ? `${md(from)} の予定${r.copied}件を写しました` : '写せる予定がありません'); };
+  const copyFrom = (from) => { const r = plan.copyPlan(PB(), from, o.date, { uid: store.uid, nowISO: store.nowISO }); store.state.data.planBlocks = r.blocks; savePlanBlocks(); toast(r.copied ? `${md(from)}の予定${r.copied}件を写しました` : '写せる予定がありません'); };
   const offerCopy = !cur && !plan.planBlocksOf(PB(), o.date).length;
   sheet((close) => [
-    el('h2', cur ? `${md(o.date)} の予定を直す` : `${md(o.date)} に予定を置く`),
+    el('h2', cur ? `${md(o.date)}の予定を直す` : `${md(o.date)}に予定を置く`),
     picker,
     el('div.row.field', [el('span.label', 'タスク'), sel]),
     el('div.row.field', [el('span.label', 'いつ'), st, el('span', '〜'), en]),
@@ -951,15 +951,15 @@ export function planSheet(o, rerender) {
         if (e2 <= s) { toast('終了は開始より後にしてください'); return; }
         const id = cur ? cur.id : store.uid();
         PB()[id] = { id, date: o.date, start: mm(s), end: mm(e2), categoryId: cid, taskId, note: cur?.note || '', updatedAt: store.nowISO(), deletedAt: null };
-        savePlanBlocks(); close(); rerender(); toast(cur ? '予定を直しました' : `${mm(s % 1440)}〜${mm(e2 % 1440)} に予定を置きました`);
+        savePlanBlocks(); close(); rerender(); toast(cur ? '予定を直しました' : `${mm(s % 1440)}〜${mm(e2 % 1440)}に予定を置きました`);
       } }, cur ? '保存' : '置く')]),
   ].filter(Boolean));
 }
 /**
  * 1件の記録を書くシート(v0.15・F1-2/F1-5を統合): 開始〜終了(時計)とカテゴリ。
- * v0.33(実機 FB「タスクの紐付けを後からの記入の段階でできるように」): 「タスク」の選択(開いているタスク・期限の近い順・メモは除く)。選ぶとカテゴリはそのタスクのものに。
- *   o.taskId(予定からの推定「◯◯ だった?」)は初期値で、選び直せる(それまではタスクが決まっているとカテゴリ固定・選び直せなかった)。
- * o = { date, start, end(分), categoryId?, taskId?, title?, busyKey?(予定の時間なら記憶する) }。今日なら終了を「なし」にして その時刻から記録中にもできる。
+ * v0.33(実機FB「タスクの紐付けを後からの記入の段階でできるように」): 「タスク」の選択(開いているタスク・期限の近い順・メモは除く)。選ぶとカテゴリはそのタスクのものに。
+ *   o.taskId(予定からの推定「◯◯だった?」)は初期値で、選び直せる(それまではタスクが決まっているとカテゴリ固定・選び直せなかった)。
+ * o = { date, start, end(分), categoryId?, taskId?, title?, busyKey?(予定の時間なら記憶する) }。今日なら終了を「なし」にしてその時刻から記録中にもできる。
  */
 export function entrySheet(o, rerender) {
   const n = effNow();
@@ -969,9 +969,9 @@ export function entrySheet(o, rerender) {
   const st = timeField(mm(o.start % 1440), { label: '開始' });
   const en = timeField(o.end == null ? '' : mm(o.end % 1440), { label: '終了', emptyLabel: 'いまも続けている', allowEmpty: isToday });
   const nm = () => taskName(taskId, cid);
-  // v0.33: タスクの選択(planSheet と同じ select)。選ぶとカテゴリのチップもそのタスクのものに(カテゴリの無いタスクなら そのまま)
+  // v0.33: タスクの選択(planSheetと同じselect)。選ぶとカテゴリのチップもそのタスクのものに(カテゴリの無いタスクならそのまま)
   const picker = catChipPicker(cid, (v) => { cid = v; drawKind(); });
-  const tasks = linkableTasks(o.date, taskId); // v0.90: この 2 日ほどに 済ませたタスクも 選べる(完了を押したあとで 記録を足すとき)
+  const tasks = linkableTasks(o.date, taskId); // v0.90: この2日ほどに済ませたタスクも選べる(完了を押したあとで記録を足すとき)
   const sel = tasks.length ? el('select', { 'aria-label': 'タスク' }, [el('option', { value: '' }, 'タスクを決めない'), ...tasks.map((t) => el('option', { value: t.id, selected: t.id === taskId }, linkName(t)))]) : null;
   if (sel) sel.addEventListener('change', () => { taskId = sel.value || null; const t = taskId ? T()[taskId] : null; if (t?.categoryId && t.categoryId !== cid && cats().some((c) => c.id === t.categoryId)) { cid = t.categoryId; picker.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x.dataset.id === cid)); drawKind(); } });
   // v0.23.1: どの記録にもメモ(任意)。予定(busy)の時間なら「予定のメモ」(v0.22・F6-6): 保存すると予定のメモにも残る
@@ -991,7 +991,7 @@ export function entrySheet(o, rerender) {
     el('div.row.field', [el('span.label', o.busyAt ? '予定のメモ' : 'メモ'), bn]),
     el('div.row', [el('button.btn', { type: 'button', onclick: close }, 'やめる'),
       el('button.btn.primary.grow', { type: 'button', onclick: () => {
-        const s0 = fixTime(hm(st.value), o.start, o.date); // 深夜(切れ目の前)の区間は24:xx のまま(v0.17・F1-18・v0.45: 切れ目より前の時刻はその日の深夜)
+        const s0 = fixTime(hm(st.value), o.start, o.date); // 深夜(切れ目の前)の区間は24:xxのまま(v0.17・F1-18・v0.45: 切れ目より前の時刻はその日の深夜)
         if (s0 == null) { toast('開始を選んでください'); return; }
         try {
           const e1 = en.value ? fixTime(hm(en.value), o.end ?? o.start, o.date) : null;
@@ -1003,7 +1003,7 @@ export function entrySheet(o, rerender) {
   ].filter(Boolean));
 }
 
-// ---- 予定のメモ(v0.22・F6-6): カレンダーの予定は free/busy だけなので中身が無い。何の予定かをひと言で残す(日付:開始分がキー・同期する) ----
+// ---- 予定のメモ(v0.22・F6-6): カレンダーの予定はfree/busyだけなので中身が無い。何の予定かをひと言で残す(日付:開始分がキー・同期する) ----
 export function busyNoteOf(date, start) { const r = store.state.data.busyNotes?.[store.busyNoteKey(date, start)]; return r && !r.deletedAt && r.text ? r.text : ''; }
 export function saveBusyNote(date, start, text) {
   const key = store.busyNoteKey(date, start);
@@ -1016,7 +1016,7 @@ function busyNoteSheet(date, start, end, rerender) {
   const cur = busyNoteOf(date, start);
   const inp = el('input.text', { type: 'text', value: cur, placeholder: '例: ゼミ・歯医者', maxlength: 200, autocomplete: 'off' });
   sheet((close) => [
-    el('h2', `${mm(start % 1440)}〜${mm(end % 1440)} の予定`),
+    el('h2', `${mm(start % 1440)}〜${mm(end % 1440)}の予定`),
     el('p.muted.small', 'カレンダーの予定の中身は取得していません。何の予定かをひと言で残せます(記録するときのメモにもなります)。'),
     el('div.row', inp),
     el('div.row', el('button.btn.block.ghost', { type: 'button', onclick: () => { const v = inp.value.trim(); if (v !== cur) saveBusyNote(date, start, v); close(); planSheet({ date, start, end }, rerender); } }, 'この時間に予定を置く')), // v0.24: カレンダーの予定にも理想の予定(F12-1)
@@ -1033,7 +1033,7 @@ export function renderTimeline(view, ctx, dateArg = null) {
   const e = effNow();
   // 1日の切れ目(v0.11/0.12.2): 「1日の始まり」の設定か、作業時間帯が深夜にまたぐ分。例2:00なら1:30はまだ「前の日」のタイムラインに描く
   const date = typeof dateArg === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateArg) ? dateArg : e.date;
-  // v0.16: 同じ日の描き直し(記録を足した・直した・同期)ではスクロール位置を保つ。現在時刻へ動かすのは画面を開いたとき(main.js の go が dataset.date を消す)だけ
+  // v0.16: 同じ日の描き直し(記録を足した・直した・同期)ではスクロール位置を保つ。現在時刻へ動かすのは画面を開いたとき(main.jsのgoがdataset.dateを消す)だけ
   const keepY = view.dataset.date === date ? window.scrollY : null;
   clear(view);
   ctx.setTick(null);
@@ -1041,16 +1041,16 @@ export function renderTimeline(view, ctx, dateArg = null) {
   const ds = dayCut(S(), date);
   const isToday = date === n.date;
   const showNow = date === e.date;
-  const nowRel = showNow ? e.min : null; // date の0:00からの分(翌日の早朝は1440超)
+  const nowRel = showNow ? e.min : null; // dateの0:00からの分(翌日の早朝は1440超)
   const rerender = () => renderTimeline(view, ctx, date);
   const goDate = (d) => ctx.go('timeline', d);
   const gapUpto = date > e.date ? null : (showNow ? e.min : ds + 1440); // 「この時間は?」は過ぎた時間だけ
   const next = addDays(date, 1);
   const totals = log.totalsByCategory(E(), date, isToday ? n.min : 1440);
   const total = Object.values(totals).reduce((a, b) => a + b, 0);
-  // v0.28(実機 FB ④⑧): 日付は中央(hgrid)・日付の横のレポートの印(グラフのアイコン)は廃止(レポートは ふり返りタブ から)
+  // v0.28(実機FB ④⑧): 日付は中央(hgrid)・日付の横のレポートの印(グラフのアイコン)は廃止(レポートはふり返りタブから)
   const nav = headBar({ cls: 'tl-nav',
-    // v0.28.2: 「月 / 週」は左端(› と被っていた)、「今日」はその右。右は ↶ ↷ だけ
+    // v0.28.2: 「月 / 週」は左端(› と被っていた)、「今日」はその右。右は↶ ↷だけ
     left: [
       el('button.btn.sm.ghost.calmode', { type: 'button', 'aria-label': store.state.local.calMode === 'month' ? '週の帯にする' : '月の升目にする', title: '週 / 月', onclick: () => { store.state.local.calMode = store.state.local.calMode === 'month' ? 'week' : 'month'; store.saveLocal(); rerender(); } }, store.state.local.calMode === 'month' ? '週' : '月'), // v0.27・F14
       showNow ? null : el('button.btn.sm', { type: 'button', onclick: () => goDate(e.date) }, '今日'),
@@ -1069,27 +1069,27 @@ export function renderTimeline(view, ctx, dateArg = null) {
   view.dataset.date = date;
   timelineDate = showNow ? null : date;
   if (showNow) ctx.setTick(() => { const m = nowInfo(); const em = effectiveDay(S(), m.date, m.min); if (em.date !== date) { ctx.go('timeline'); return; } tl.tick(em.min); });
-  // v0.28(実機 FB ⑦): 現在時刻へ動かすのは 他のタブから来たとき だけ(main.js の go() が view.dataset.from に前の画面を入れる)。升目や ‹ › で「今日」に戻ったときは先頭(升目が見える)のまま
+  // v0.28(実機FB ⑦): 現在時刻へ動かすのは他のタブから来たときだけ(main.jsのgo()がview.dataset.fromに前の画面を入れる)。升目や‹ › で「今日」に戻ったときは先頭(升目が見える)のまま
   const fromOther = view.dataset.from && view.dataset.from !== 'timeline';
   if (keepY != null) requestAnimationFrame(() => window.scrollTo({ top: keepY }));
   else if (showNow && fromOther) {
-    // 開いたら現在時刻が見えるところへ(v0.11)。main.js の go() が先頭に戻したあとに動かす
+    // 開いたら現在時刻が見えるところへ(v0.11)。main.jsのgo()が先頭に戻したあとに動かす
     requestAnimationFrame(() => { if (!tl.node.isConnected) return; const top = tl.nowTop(); if (top != null) window.scrollTo({ top: Math.max(0, top - Math.round(window.innerHeight * 0.4)) }); }); // 描き直されていたら動かさない
   }
   view.dataset.from = 'timeline'; // 同じ画面の描き直し(同期など)で動かさない
 }
 
 /**
- * カレンダーの升目(v0.27・F14・案 A): 週の帯(既定)か月の升目(local.calMode)。手帳のマンスリーに倣い、1 升は 日付・棒(作業の合計)・色(日記の気分)・点(予定)・三角(期限)だけ。
- * 升目のタップでその日のタイムラインへ(未来の日は予定と期限だけ・「ここに予定」で置ける)。月は ‹ › で前後。材料は calendar.js(純関数)。
+ * カレンダーの升目(v0.27・F14・案A): 週の帯(既定)か月の升目(local.calMode)。手帳のマンスリーに倣い、1升は日付・棒(作業の合計)・色(日記の気分)・点(予定)・三角(期限)だけ。
+ * 升目のタップでその日のタイムラインへ(未来の日は予定と期限だけ・「ここに予定」で置ける)。月は‹ › で前後。材料はcalendar.js(純関数)。
  */
 const calBase = (today) => { const d = store.state.data; return { today, entries: d.entries, settings: S(), diary: d.diary || {}, planBlocks: PB(), tasks: T() }; };
-/** 升目 1 つ(v0.28: カレンダータブ・ホームとふり返りの月のカレンダーで共通)。off=押せない(ホーム・ふり返りの未来の日) */
+/** 升目1つ(v0.28: カレンダータブ・ホームとふり返りの月のカレンダーで共通)。off=押せない(ホーム・ふり返りの未来の日) */
 function calCell(c, maxWork, { withDow = false, cur = null, off = false, onpick }) {
   return el('button.cal-cell', {
     type: 'button', disabled: off,
     class: `cal-cell${c.inMonth ? '' : ' out'}${c.future ? ' future' : ''}${c.today ? ' today' : ''}${c.key === cur ? ' cur' : ''}${c.mood ? ` m${c.mood}` : ''}${off ? ' off' : ''}`,
-    'aria-label': `${fmtMD(c.key, true)}${c.work ? `・作業${fmtMinJa(c.work)}` : ''}${c.plans ? `・予定${c.plans}件` : ''}${c.deadlines.length ? `・期限 ${c.deadlines.join('・')}` : ''}`,
+    'aria-label': `${fmtMD(c.key, true)}${c.work ? `・作業${fmtMinJa(c.work)}` : ''}${c.plans ? `・予定${c.plans}件` : ''}${c.deadlines.length ? `・期限${c.deadlines.join('・')}` : ''}`,
     'aria-current': c.key === cur ? 'date' : null,
     onclick: () => { if (!off && c.key !== cur) onpick(c.key); },
   }, [
@@ -1100,8 +1100,8 @@ function calCell(c, maxWork, { withDow = false, cur = null, off = false, onpick 
   ]);
 }
 /**
- * 月の升目(v0.27・v0.28 で共通化・実機 FB ③「ホーム・カレンダー・ふり返りで参照するカレンダーが違うのは違和感」): ‹ 年月 › と 7 列の升目と凡例。
- * ym の月を描き、onMonth(±1) で前後の月、onpick(key) でその日へ。allowFuture=false なら未来の日は押せない(ホーム・ふり返りは過去だけ)
+ * 月の升目(v0.27・v0.28で共通化・実機FB ③「ホーム・カレンダー・ふり返りで参照するカレンダーが違うのは違和感」): ‹年月 › と7列の升目と凡例。
+ * ymの月を描き、onMonth(±1)で前後の月、onpick(key)でその日へ。allowFuture=falseなら未来の日は押せない(ホーム・ふり返りは過去だけ)
  */
 function monthGrid(ym, { today, cur = null, allowFuture = true, onpick, onMonth }) {
   const g = calendar.monthCells({ ym, ...calBase(today) });
@@ -1124,8 +1124,8 @@ function calendarStrip(date, today, goDate) {
   return el('div.wcal', el('div.cal-row', g.cells.map((c) => calCell(c, g.maxWork, { withDow: true, cur: date, onpick: goDate }))));
 }
 /**
- * 月のカレンダーのシート(v0.28・実機 FB ②③): ホームの左上とふり返りの右上から。カレンダータブと同じ升目(棒・色・点・▲)で、過去の日だけ選べる。
- * onpick(key) でその日へ。‹ › で前後の月(未来の月へは進めない)
+ * 月のカレンダーのシート(v0.28・実機FB ②③): ホームの左上とふり返りの右上から。カレンダータブと同じ升目(棒・色・点・▲)で、過去の日だけ選べる。
+ * onpick(key)でその日へ。‹ › で前後の月(未来の月へは進めない)
  */
 export function calendarSheet(date, today, onpick) {
   let ym = date.slice(0, 7);
@@ -1137,7 +1137,7 @@ export function calendarSheet(date, today, onpick) {
 }
 
 /**
- * タイムライン本体(v0.15: 実績1レーン)。座標は「date の0:00からの分」。表示は ds〜ds+1440。翌日の早朝の記録は +1440で続けて描く。
+ * タイムライン本体(v0.15: 実績1レーン)。座標は「dateの0:00からの分」。表示はds〜ds+1440。翌日の早朝の記録は +1440で続けて描く。
  * 作業時間帯の外は1/4に圧縮するが、予定や記録と重なる部分は圧縮しない(v0.11)。カレンダーの予定(busy)は背景に薄く描き、未記録なら「この時間は?」の候補にする。
  * 記録は上下の端を引っ張って時刻を直せ、長押しして上下に動かせる(v0.14)。
  */
@@ -1158,7 +1158,7 @@ function buildTimeline({ date, ds = 0, nowRel = null, busy = [], plans = [], ent
   const keep = [...busyIv, ...planIv, ...items.map((x) => ({ start: x.start, end: x.end }))];
   const cy = compressY(zones, keep, 0.25);
   const y = (m) => Math.round((cy(Math.max(lo, Math.min(hi, m))) - cy(lo)) * PX_PER_MIN);
-  /** 縦位置(px)→ 分(y は単調なので二分探索) */
+  /** 縦位置(px)→ 分(yは単調なので二分探索) */
   const yInv = (px) => { let a = lo, b = hi; while (b - a > 1) { const m = (a + b) >> 1; if (y(m) <= px) a = m; else b = m; } return y(b) <= px ? b : a; };
   const body = el('div.tl.one', { style: { height: `${y(hi)}px` } });
   for (let h = Math.ceil(lo / 60) * 60; h <= hi; h += 60) {
@@ -1173,16 +1173,16 @@ function buildTimeline({ date, ds = 0, nowRel = null, busy = [], plans = [], ent
   const upto = gapUpto == null ? lo : Math.min(hi, gapUpto); // 「この時間は?」を出す範囲の終わり(未来の日は無し)
   const busyMem = (b) => { const bk = busyKey(date, b.start); const mem = S().busyMemory?.[bk]; return { bk, mc: mem && cats().some((c) => c.id === mem) ? catOf(mem) : null, note: busyNoteOf(date, b.start) }; }; // note: 予定のメモ(v0.22)
   const busyBlock = (b, s, e) => { const { mc, note } = busyMem(b); return block(s, e, { name: note || (mc ? `予定: ${mc.name}` : '予定'), color: mc ? mc.color : null, busy: true, onclick: () => busyNoteSheet(date, b.start, b.end, rerender) }); }; // 予定の背景はタップでメモ(v0.22・F6-6)
-  /** 未記録の区間のボタン。bz があれば予定の時間(覚えたカテゴリが候補・記録すると覚える) */
+  /** 未記録の区間のボタン。bzがあれば予定の時間(覚えたカテゴリが候補・記録すると覚える) */
   const gapButton = (g, bz) => {
     const inSleep = zones.reduce((a, z) => a + ovl(g, z), 0) > (g.end - g.start) / 2;
     const { bk, mc, note } = bz ? busyMem(bz) : { bk: null, mc: null, note: '' };
-    const pz = planIv.find((p) => ovl(g, p) >= (g.end - g.start) / 2)?.b || null; // v0.23: 置いた予定と半分以上重なる未記録は「◯◯ だった?」
+    const pz = planIv.find((p) => ovl(g, p) >= (g.end - g.start) / 2)?.b || null; // v0.23: 置いた予定と半分以上重なる未記録は「◯◯だった?」
     const pzName = pz ? (pz.taskId && T()[pz.taskId] ? T()[pz.taskId].name : catOf(pz.categoryId).name) : null;
     const guess = inSleep ? 'sleep' : pz ? pz.categoryId : mc ? mc.id : null;
-    const label = inSleep ? '寝ていた?' : pz ? `${pzName} だった?` : bz ? (note ? `${note}?` : mc ? `予定: ${mc.name}?` : '予定の時間は?') : 'この時間は?';
-    const gb = el('button.blk.gap', { type: 'button', class: `blk gap${bz ? ' busy' : ''}`, style: { top: `${y(g.start)}px`, height: `${Math.max(4, y(g.end) - y(g.start))}px` }, title: `${mm(g.start % 1440)}〜${mm(g.end % 1440)} 未記録${bz ? '(予定)' : ''}`,
-      onclick: () => entrySheet({ date, start: g.start, end: g.end, categoryId: guess && cats().some((c) => c.id === guess) ? guess : guessByHour(g.start), taskId: pz?.taskId && T()[pz.taskId] && !T()[pz.taskId].doneAt ? pz.taskId : null, title: `${mm(g.start % 1440)}〜${mm(g.end % 1440)} は${inSleep ? '寝ていた?' : pz ? `${pzName} だった?` : note ? `「${note}」?` : '何をしていた?'}`, busyKey: bk, busyAt: bz ? { start: bz.start, end: bz.end } : null, busyNote: note }, rerender) });
+    const label = inSleep ? '寝ていた?' : pz ? `${pzName}だった?` : bz ? (note ? `${note}?` : mc ? `予定: ${mc.name}?` : '予定の時間は?') : 'この時間は?';
+    const gb = el('button.blk.gap', { type: 'button', class: `blk gap${bz ? ' busy' : ''}`, style: { top: `${y(g.start)}px`, height: `${Math.max(4, y(g.end) - y(g.start))}px` }, title: `${mm(g.start % 1440)}〜${mm(g.end % 1440)}未記録${bz ? '(予定)' : ''}`,
+      onclick: () => entrySheet({ date, start: g.start, end: g.end, categoryId: guess && cats().some((c) => c.id === guess) ? guess : guessByHour(g.start), taskId: pz?.taskId && T()[pz.taskId] && !T()[pz.taskId].doneAt ? pz.taskId : null, title: `${mm(g.start % 1440)}〜${mm(g.end % 1440)}は${inSleep ? '寝ていた?' : pz ? `${pzName}だった?` : note ? `「${note}」?` : '何をしていた?'}`, busyKey: bk, busyAt: bz ? { start: bz.start, end: bz.end } : null, busyNote: note }, rerender) });
     if (y(g.end) - y(g.start) >= 26) gb.append(el('span.blk-name', label));
     logLane.append(gb);
   };
@@ -1196,7 +1196,7 @@ function buildTimeline({ date, ds = 0, nowRel = null, busy = [], plans = [], ent
       if (fut.end > fut.start) logLane.append(busyBlock(p.src, fut.start, fut.end));
     }
     for (const q of subtractIntervals([g], busyParts)) {
-      // v0.23: 置いた予定の時間で区切る(「英語 だった?」は予定の時間だけ・残りは「この時間は?」)
+      // v0.23: 置いた予定の時間で区切る(「英語だった?」は予定の時間だけ・残りは「この時間は?」)
       const planParts = planIv.map((p) => ({ start: Math.max(q.start, p.start), end: Math.min(q.end, p.end) })).filter((p) => p.end > p.start);
       for (const p of planParts) { const past = { start: p.start, end: Math.min(p.end, upto) }; if (past.end - past.start >= 15) gapButton(past, null); }
       for (const r of subtractIntervals([q], planParts)) {
@@ -1216,11 +1216,11 @@ function buildTimeline({ date, ds = 0, nowRel = null, busy = [], plans = [], ent
   const futFrom = Math.max(lo, upto);
   if (hi > futFrom) for (const g of plan.freeSlots([...takenIv, ...planIv, ...busyIv], futFrom, hi)) {
     if (g.end - g.start < 20) continue;
-    const fb = el('button.blk.gap.future', { type: 'button', style: { top: `${y(g.start)}px`, height: `${Math.max(4, y(g.end) - y(g.start))}px` }, title: `${mm(g.start % 1440)}〜${mm(g.end % 1440)} に予定を置く`, onclick: () => planSheet({ date, start: g.start, end: Math.min(g.end, g.start + 60) }, rerender) });
+    const fb = el('button.blk.gap.future', { type: 'button', style: { top: `${y(g.start)}px`, height: `${Math.max(4, y(g.end) - y(g.start))}px` }, title: `${mm(g.start % 1440)}〜${mm(g.end % 1440)}に予定を置く`, onclick: () => planSheet({ date, start: g.start, end: Math.min(g.end, g.start + 60) }, rerender) });
     if (y(g.end) - y(g.start) >= 26) fb.append(el('span.blk-name', 'ここに予定'));
     logLane.append(fb);
   }
-  const yenBy = money.totalsByEntry(store.state.data.money); // v0.19: 記録に紐づく支出の ¥ 印
+  const yenBy = money.totalsByEntry(store.state.data.money); // v0.19: 記録に紐づく支出の¥印
   for (const x of items) {
     const c = catOf(x.e.categoryId);
     const t = x.e.taskId ? T()[x.e.taskId] : null;
@@ -1250,7 +1250,7 @@ function buildTimeline({ date, ds = 0, nowRel = null, busy = [], plans = [], ent
     const hgt = Math.max(4, y(end) - y(start));
     const b = el(o.onclick ? 'button.blk' : 'div.blk', { type: o.onclick ? 'button' : null, class: `blk${o.open ? ' open' : ''}${o.busy ? ' busy' : ''}${o.planb ? ` planb ${o.status || ''}` : ''}${o.rec ? ' rec' : ''}`, style: { top: `${y(start)}px`, height: `${hgt}px`, borderLeftColor: o.busy ? (o.color || '') : o.color, borderColor: o.planb ? o.color : null, background: o.busy || o.planb ? '' : o.color + '55' }, onclick: o.onclick,
       title: `${mm(start % 1440)}〜${o.open ? '' : mm(end % 1440)} ${o.planb ? '予定: ' : ''}${o.name}` });
-    // v0.46(実機 FB「数十分の記録で種別の札がカテゴリと時間に重なる」): 札は名前と同じ行(.blk-head)。3 行目に置くと縦 flex が名前と時間を縮めて重なっていた
+    // v0.46(実機FB「数十分の記録で種別の札がカテゴリと時間に重なる」): 札は名前と同じ行(.blk-head)。3行目に置くと縦flexが名前と時間を縮めて重なっていた
     const tag = o.tag ? el('span.blk-tag', { title: `${o.tag}として数える` }, o.tag) : null; // v0.30: 数え方の札
     if (hgt >= 26) b.append(el('span.blk-head', [el('span.blk-name', `${o.name}${o.open ? ' ▶' : ''}`), tag]), el('span.blk-dur', fmtMin(end - start)));
     else if (hgt >= 14) b.append(el('span.blk-head', [el('span.blk-name', o.name), tag]));
@@ -1263,16 +1263,16 @@ function buildTimeline({ date, ds = 0, nowRel = null, busy = [], plans = [], ent
   function movePlan(b, ns, ne) {
     const cur = PB()[b.id]; if (!cur) { rerender(); return; }
     Object.assign(cur, { start: mm(ns), end: mm(ne), updatedAt: store.nowISO() });
-    savePlanBlocks(); rerender(); toast(`予定を ${mm(ns % 1440)}〜${mm(ne % 1440)} に動かしました`);
+    savePlanBlocks(); rerender(); toast(`予定を${mm(ns % 1440)}〜${mm(ne % 1440)}に動かしました`);
   }
-  /** 記録の時刻をドラッグで直す(開始・終了は表示上の分。翌日の早朝の記録は off を引く) */
+  /** 記録の時刻をドラッグで直す(開始・終了は表示上の分。翌日の早朝の記録はoffを引く) */
   function moveEntry(x, ns, ne) {
     const start = mm(ns - x.off);
     const end = x.e.end == null ? null : mm(ne - x.off);
     try {
-      commit(log.setTimes(E(), x.e.id, { start, end }, n.min, LCTX, dayEndOf(x.date)), `${catOf(x.e.categoryId).name} の時刻の変更(ドラッグ)`); // 手で合わせた時刻なので すき間は閉じない
+      commit(log.setTimes(E(), x.e.id, { start, end }, n.min, LCTX, dayEndOf(x.date)), `${catOf(x.e.categoryId).name}の時刻の変更(ドラッグ)`); // 手で合わせた時刻なのですき間は閉じない
       sync.autoSync(); rerender();
-      toast(`${mm(ns % 1440)}〜${end ? mm(ne % 1440) : ''} に直しました`);
+      toast(`${mm(ns % 1440)}〜${end ? mm(ne % 1440) : ''}に直しました`);
     } catch (err) { toast(err.message); rerender(); }
   }
 
@@ -1330,10 +1330,10 @@ function buildTimeline({ date, ds = 0, nowRel = null, busy = [], plans = [], ent
       if (!st || ev.pointerId !== st.id) return;
       const was = st;
       finish();
-      if (!was.grab) return; // ただのタップ(長押し前) → click に任せる
+      if (!was.grab) return; // ただのタップ(長押し前) → clickに任せる
       if (was.moved && (was.ns !== o.start || was.ne !== o.end) && o.commit) { suppress = true; o.commit(was.ns, was.ne); return; }
       reset();
-      suppress = was.moved; // 動かさずに離した(端を押しただけ・長押しだけ)→ click に任せる。細いブロック(20 分以下)は端(.hdl 12px × 2)が全面を覆うので、ここで拾わないとタップで直せなかった(v0.31.2)
+      suppress = was.moved; // 動かさずに離した(端を押しただけ・長押しだけ)→ clickに任せる。細いブロック(20分以下)は端(.hdl 12px × 2)が全面を覆うので、ここで拾わないとタップで直せなかった(v0.31.2)
     };
     const onCancel = (ev) => { if (!st || ev.pointerId !== st.id) return; finish(); reset(); };
     node.addEventListener('pointerdown', (ev) => { if (ev.target.classList && ev.target.classList.contains('hdl')) return; if (o.move) begin(ev, 'move'); });
@@ -1357,7 +1357,7 @@ function guessByHour(startMin) {
 /// ---- 編集(F1-7 / v0.11 F1-9: 直しやすく) ----
 /**
  * 記録のシート。開始/終了は時計で直すとその場で保存。「途中から別のこと」はカテゴリをタップして「いつから」を選ぶだけ
- * (授業に切り替えていた・止め忘れたまま SNS に移った、を後から切り出せる)。記録中のものも同じシートで直せる。
+ * (授業に切り替えていた・止め忘れたままSNSに移った、を後から切り出せる)。記録中のものも同じシートで直せる。
  */
 function editEntrySheet(id, n0, rerender) {
   const n = effNow();
@@ -1368,10 +1368,10 @@ function editEntrySheet(id, n0, rerender) {
   const title = `${t ? t.name : c.name} ${e.start}〜${e.end ?? ''}`;
   let close;
   const save = (fn) => { try { fn(); close(); rerender(); sync.autoSync(); } catch (err) { toast(err.message); } };
-  // 深夜の記録(24:10〜25:00など)は時計で選んだ0:xx を同じ日の24:xx に戻す(v0.17・F1-18)
+  // 深夜の記録(24:10〜25:00など)は時計で選んだ0:xxを同じ日の24:xxに戻す(v0.17・F1-18)
   const fixed = (v, base) => (v ? mm(fixTime(hm(v), hm(base), e.date)) : v); // v0.45: 切れ目より前の時刻はその日の深夜(翌日の早朝の記録はそのまま)
-  const st = timeField(e.start, { label: '開始', onchange: (v) => save(() => commitTidy(sleepBackfill(log.setTimes(E(), e.id, { start: fixed(v, e.start), end: e.end }, n.min, LCTX, dayEndOf(e.date)), [e.id]), e.date, `${c.name} の開始時刻の変更`)) });
-  const en = timeField(e.end ?? '', { label: '終了', emptyLabel: '記録中', allowEmpty: e.end == null, onchange: (v) => save(() => commitTidy(sleepBackfill(log.setTimes(E(), e.id, { start: e.start, end: fixed(v, e.end) || null }, n.min, LCTX, dayEndOf(e.date)), [e.id]), e.date, `${c.name} の終了時刻の変更`)) });
+  const st = timeField(e.start, { label: '開始', onchange: (v) => save(() => commitTidy(sleepBackfill(log.setTimes(E(), e.id, { start: fixed(v, e.start), end: e.end }, n.min, LCTX, dayEndOf(e.date)), [e.id]), e.date, `${c.name}の開始時刻の変更`)) });
+  const en = timeField(e.end ?? '', { label: '終了', emptyLabel: '記録中', allowEmpty: e.end == null, onchange: (v) => save(() => commitTidy(sleepBackfill(log.setTimes(E(), e.id, { start: e.start, end: fixed(v, e.end) || null }, n.min, LCTX, dayEndOf(e.date)), [e.id]), e.date, `${c.name}の終了時刻の変更`)) });
   const switchChips = groupedChips(cats().filter((x) => x.id !== e.categoryId), (x) => el('button.chip.sm2.cat', { type: 'button', style: { '--c': x.color }, onclick: () => { close(); kindAskSheet(x, (ak) => switchSheet(e, x, n, rerender, ak)); } }, [el('span.dot', { style: { background: x.color } }), x.name]), { small: true, current: e.categoryId });
   const kc = kindChips(c, e.asKind || null, (v) => { commit(log.update(E(), e.id, { asKind: v }, LCTX), '種別の変更'); sync.autoSync(); rerender(); }); // v0.31: ほかの種別があるときだけ
   close = sheet((cl) => { close = cl; return [
@@ -1387,37 +1387,37 @@ function editEntrySheet(id, n0, rerender) {
       el('button.btn.sm', { type: 'button', onclick: () => { close(); taskLinkSheet(e, rerender); } }, t ? 'タスク' : 'タスクに紐づけ'),
       el('button.btn.sm', { type: 'button', onclick: () => { close(); noteSheet(e, rerender); } }, 'メモ'),
       el('span.grow'),
-      el('button.btn.sm.danger', { type: 'button', onclick: () => confirmSheet('この記録を削除しますか?', title, '削除', () => { commit(log.remove(E(), e.id, LCTX), `${title} の削除`); close(); rerender(); }, true) }, '削除'),
+      el('button.btn.sm.danger', { type: 'button', onclick: () => confirmSheet('この記録を削除しますか?', title, '削除', () => { commit(log.remove(E(), e.id, LCTX), `${title}の削除`); close(); rerender(); }, true) }, '削除'),
     ]),
   ]; });
 }
-/** 「いつから ◯◯ だった?」: 終わり(記録中なら今)から15分/30分/1時間前、または時計で。at 以降を cat に切り出す */
+/** 「いつから◯◯だった?」: 終わり(記録中なら今)から15分/30分/1時間前、または時計で。at以降をcatに切り出す */
 function switchSheet(e, cat, n, rerender, asKind = null) {
   const end = e.end == null ? n.min : hm(e.end);
   const s = hm(e.start);
   const apply = (at) => {
-    try { const r = log.switchFrom(E(), e.id, at, cat.id, n.min, LCTX, asKind); commitTidy(r.entries, e.date, `${cat.name} への切り出し`); rerender(); sync.autoSync(); toast(`${mm(Math.max(s, at))}から ${cat.name} に`); } catch (err) { toast(err.message); }
+    try { const r = log.switchFrom(E(), e.id, at, cat.id, n.min, LCTX, asKind); commitTidy(r.entries, e.date, `${cat.name}への切り出し`); rerender(); sync.autoSync(); toast(`${mm(Math.max(s, at))}から${cat.name}に`); } catch (err) { toast(err.message); }
   };
   const opts = [[15, '15分前から'], [30, '30分前から'], [60, '1時間前から']].filter(([d]) => end - d > s);
   sheet((close) => [
-    el('h2', `いつから ${cat.name} だった?`),
+    el('h2', `いつから${cat.name}だった?`),
     el('div.col', [
       ...opts.map(([d, label]) => el('button.btn.block', { type: 'button', onclick: () => { close(); apply(end - d); } }, `${mm(end - d)}(${label})`)),
-      el('button.btn.block', { type: 'button', onclick: () => { close(); apply(s); } }, `${e.start} から全部(最初から ${cat.name})`),
-      el('button.btn.block.ghost', { type: 'button', onclick: () => { close(); clockSheet(mm(Math.max(s, end - 30)), { title: `いつから ${cat.name}?`, onpick: (v) => { const m = hm(v); if (m != null) apply(m); } }); } }, '時計で選ぶ'),
+      el('button.btn.block', { type: 'button', onclick: () => { close(); apply(s); } }, `${e.start}から全部(最初から${cat.name})`),
+      el('button.btn.block.ghost', { type: 'button', onclick: () => { close(); clockSheet(mm(Math.max(s, end - 30)), { title: `いつから${cat.name}?`, onpick: (v) => { const m = hm(v); if (m != null) apply(m); } }); } }, '時計で選ぶ'),
     ]),
   ]);
 }
 function categorySheet(e, rerender) {
   sheet((close) => [
     el('h2', 'カテゴリを変更'),
-    groupedChips(cats(), (c) => el('button.chip', { type: 'button', class: `chip cat${c.id === e.categoryId ? ' on' : ''}`, style: { '--c': c.color }, onclick: () => { close(); kindAskSheet(c, (ak) => { commit(log.update(E(), e.id, { categoryId: c.id, asKind: ak }, LCTX), `カテゴリを ${c.name} に変更`); rerender(); }); } }, [el('span.dot', { style: { background: c.color } }), c.name]), { current: e.categoryId }),
+    groupedChips(cats(), (c) => el('button.chip', { type: 'button', class: `chip cat${c.id === e.categoryId ? ' on' : ''}`, style: { '--c': c.color }, onclick: () => { close(); kindAskSheet(c, (ak) => { commit(log.update(E(), e.id, { categoryId: c.id, asKind: ak }, LCTX), `カテゴリを${c.name}に変更`); rerender(); }); } }, [el('span.dot', { style: { background: c.color } }), c.name]), { current: e.categoryId }),
   ]);
 }
 /**
- * 記録・予定に紐づけられるタスク(開いているもの・期限の近い順。v0.22: メモは紐づけない)。entrySheet(v0.33)・planSheet・taskLinkSheet で共通。
- * v0.90(実機 FB「タスクの完了を押してから 記録を足すと、そのタスクが消えていて 紐づけられない」): 記録の日付 date を渡すと、その日の前日 0 時 以降(か この 2 日)に 済ませたタスクも 後ろに並ぶ(名前に「(済み)」)。
- * 予定(planSheet)は これからのことなので 渡さない。keepId = いま紐づいているタスク(済んでいても 一覧に残す)
+ * 記録・予定に紐づけられるタスク(開いているもの・期限の近い順。v0.22: メモは紐づけない)。entrySheet(v0.33)・planSheet・taskLinkSheetで共通。
+ * v0.90(実機FB「タスクの完了を押してから記録を足すと、そのタスクが消えていて紐づけられない」): 記録の日付dateを渡すと、その日の前日0時以降(かこの2日)に済ませたタスクも後ろに並ぶ(名前に「(済み)」)。
+ * 予定(planSheet)はこれからのことなので渡さない。keepId = いま紐づいているタスク(済んでいても一覧に残す)
  */
 export function linkableTasks(date = null, keepId = null) {
   if (!date) return plan.linkable(T());
@@ -1426,7 +1426,7 @@ export function linkableTasks(date = null, keepId = null) {
   const keep = keepId && T()[keepId] && !T()[keepId].deletedAt && !list.some((t) => t.id === keepId) ? [T()[keepId]] : [];
   return [...list, ...keep];
 }
-/** 紐づけの一覧での タスクの名前(済んだものには 印) */
+/** 紐づけの一覧でのタスクの名前(済んだものには印) */
 const linkName = (t) => (t.doneAt ? `${t.name}(済み)` : t.name);
 function taskLinkSheet(e, rerender) {
   const tasks = linkableTasks(e.date, e.taskId); // v0.90: 済ませたばかりのタスクも
@@ -1434,7 +1434,7 @@ function taskLinkSheet(e, rerender) {
     el('h2', 'タスクを紐づけ'),
     tasks.length ? null : el('p.muted.small', 'タスクがありません。'),
     el('div.col', [
-      ...tasks.map((t) => el('button.btn.block', { type: 'button', class: `btn block${t.id === e.taskId ? ' primary' : ''}`, onclick: () => { commit(log.update(E(), e.id, { taskId: t.id, categoryId: t.categoryId || e.categoryId }, LCTX), `${t.name} への紐づけ`); close(); rerender(); } }, linkName(t))),
+      ...tasks.map((t) => el('button.btn.block', { type: 'button', class: `btn block${t.id === e.taskId ? ' primary' : ''}`, onclick: () => { commit(log.update(E(), e.id, { taskId: t.id, categoryId: t.categoryId || e.categoryId }, LCTX), `${t.name}への紐づけ`); close(); rerender(); } }, linkName(t))),
       e.taskId ? el('button.btn.block.ghost', { type: 'button', onclick: () => { commit(log.update(E(), e.id, { taskId: null }, LCTX), '紐づけの解除'); close(); rerender(); } }, '紐づけを外す') : null,
     ]),
   ]);

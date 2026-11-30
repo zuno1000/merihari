@@ -1,46 +1,46 @@
-// merihari ─ bgm.js: 作業用 BGM(v0.32・F16・任意機能)。ホームの ♪ をタップ → 好みに合う「まだ聞いていない」曲を 1 つ選び、YouTube(アプリかブラウザ)で開いて流す。
-// カタログは todaybgm(https://todaybgm.pages.dev/・同じ作者)の songs.json から tools/bgm_catalog.py で作った data/bgm.json(アプリに同梱・通信しない)。
-// 推薦はルールベース(todaybgm v1.3.1 の式を merihari 向けに): 聞いた曲は出さない(data.bgm に記録)・ジャンルの好み(設定)・👍 / 👎 からのタグの親和度・時間帯のムード・同じチャンネルは控えめ・上位からジャンルが偏らないように抽選。
-// 純関数(timeSlotMood / normalizeBgm / heard / affinityTable / score / rank / pick / recent / stats / watchUrl / appUrl)はテストから M.bgm で検証する。副作用は loadCatalog(fetch)と openSong(YouTube を開く)だけ。
+// merihari ─ bgm.js: 作業用BGM(v0.32・F16・任意機能)。ホームの ♪ をタップ → 好みに合う「まだ聞いていない」曲を1つ選び、YouTube(アプリかブラウザ)で開いて流す。
+// カタログはtodaybgm(https://todaybgm.pages.dev/・同じ作者)のsongs.jsonからtools/bgm_catalog.pyで作ったdata/bgm.json(アプリに同梱・通信しない)。
+// 推薦はルールベース(todaybgm v1.3.1の式をmerihari向けに): 聞いた曲は出さない(data.bgmに記録)・ジャンルの好み(設定)・👍 / 👎からのタグの親和度・時間帯のムード・同じチャンネルは控えめ・上位からジャンルが偏らないように抽選。
+// 純関数(timeSlotMood / normalizeBgm / heard / affinityTable / score / rank / pick / recent / stats / watchUrl / appUrl)はテストからM.bgmで検証する。副作用はloadCatalog(fetch)とopenSong(YouTubeを開く)だけ。
 export const CATALOG_URL = 'data/bgm.json';
 export const GENRES = ['lofi', 'jazz', 'piano', 'nature', 'game', 'synthwave', 'classical', 'celtic', 'fantasy', 'japanese', 'edm', 'kawaii'];
 export const GENRE_LABELS = { lofi: 'Lo-fi', jazz: 'ジャズ', piano: 'ピアノ', nature: '自然音', game: 'ゲーム', synthwave: 'シンセウェーブ', classical: 'クラシック', celtic: 'ケルト', fantasy: 'ファンタジー', japanese: '和風', edm: 'EDM', kawaii: 'かわいい' };
-/** 重み(todaybgm と同じ考え方。channel: 同じチャンネルを聞いたことがあれば控えめ・👎 のチャンネルは強く下げる。short: 20 分未満は作業用には短い) */
+/** 重み(todaybgmと同じ考え方。channel: 同じチャンネルを聞いたことがあれば控えめ・👎のチャンネルは強く下げる。short: 20分未満は作業用には短い) */
 export const W = Object.freeze({ genre: 3.0, affinity: 2.5, time: 1.0, channel: 0.6, dislike: 1.5, short: 0.5, eps: 1.0 });
 export const POOL = 7;          // 抽選に入れる上位の件数
-export const PER_GENRE = 2;     // 抽選の中で同じジャンルは最大 2 曲(ジャンルを選んでいないとき)。選んでいれば ceil(7 / 選んだ数)(1 つなら縛り無し・2 つなら 4・3 つなら 3)─ 選んだジャンルが薄まらないように
-export const AFFINITY_PRIOR = 3; // 親和度の確信度 n/(n+3)(👍 1 つでは ±0.25 止まり)
+export const PER_GENRE = 2;     // 抽選の中で同じジャンルは最大2曲(ジャンルを選んでいないとき)。選んでいればceil(7 / 選んだ数)(1つなら縛り無し・2つなら4・3つなら3)─ 選んだジャンルが薄まらないように
+export const AFFINITY_PRIOR = 3; // 親和度の確信度n/(n+3)(👍 1つでは±0.25止まり)
 export const SHORT_MIN = 20;
 export const MAX_GENRES = GENRES.length;
 
-/** 時間帯 → ムード(5〜11 朝・11〜17 集中・17〜22 リラックス・それ以外 夜) */
+/** 時間帯 → ムード(5〜11朝・11〜17集中・17〜22リラックス・それ以外夜) */
 export function timeSlotMood(hour) {
   if (hour >= 5 && hour < 11) return 'morning';
   if (hour >= 11 && hour < 17) return 'focus';
   if (hour >= 17 && hour < 22) return 'calm';
   return 'night';
 }
-/** 設定 settings.bgm を正規化(純関数): enabled は true だけ・genres は存在するジャンルだけ(重複なし)・app(YouTube アプリで開く)と strip(ホームに 今日の曲の行)は既定 true */
+/** 設定settings.bgmを正規化(純関数): enabledはtrueだけ・genresは存在するジャンルだけ(重複なし)・app(YouTubeアプリで開く)とstrip(ホームに今日の曲の行)は既定true */
 export function normalizeBgm(raw) {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const genres = [...new Set((Array.isArray(o.genres) ? o.genres : []).filter((g) => typeof g === 'string' && GENRES.includes(g)))].slice(0, MAX_GENRES);
-  return { enabled: o.enabled === true, genres, app: o.app !== false, strip: o.strip !== false, nfc: normalizeNfc(o.nfc) }; // v0.94: nfc = NFC タグの 気分ごとのジャンル
+  return { enabled: o.enabled === true, genres, app: o.app !== false, strip: o.strip !== false, nfc: normalizeNfc(o.nfc) }; // v0.94: nfc = NFCタグの気分ごとのジャンル
 }
-/** その日に流した曲(古い順・消したものは除く)。ふり返りの「今日の BGM」とホームの 1 行(末尾が最新)に */
+/** その日に流した曲(古い順・消したものは除く)。ふり返りの「今日のBGM」とホームの1行(末尾が最新)に */
 export function playsOf(plays, date) {
   return Object.values(plays || {}).filter((p) => p && !p.deletedAt && p.date === date).sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
 }
-/** ISO の時刻 → HH:MM(端末のローカル)。壊れていれば '' */
+/** ISOの時刻 → HH:MM(端末のローカル)。壊れていれば'' */
 export function clockOf(iso) {
   const d = new Date(iso); if (Number.isNaN(d.getTime())) return '';
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 const alive = (p) => p && !p.deletedAt;
-/** 聞いた曲の id の集合(消したものは数えない) */
+/** 聞いた曲のidの集合(消したものは数えない) */
 export function heard(plays) {
   return new Set(Object.values(plays || {}).filter(alive).map((p) => p.id));
 }
-/** 👍 / 👎 からタグ(ジャンル+ムード)の親和度(-1〜+1)。平均 × 確信度 n/(n+3)。評価の無い曲は材料にしない */
+/** 👍 / 👎からタグ(ジャンル+ムード)の親和度(-1〜+1)。平均 × 確信度n/(n+3)。評価の無い曲は材料にしない */
 export function affinityTable(plays, byId) {
   const votes = {};
   for (const p of Object.values(plays || {})) {
@@ -52,7 +52,7 @@ export function affinityTable(plays, byId) {
   for (const [t, v] of Object.entries(votes)) table[t] = (v.sum / v.n) * (v.n / (v.n + AFFINITY_PRIOR));
   return table;
 }
-/** チャンネルごとの「聞いた回数」と「👎 があるか」 */
+/** チャンネルごとの「聞いた回数」と「👎があるか」 */
 export function channelStats(plays, byId) {
   const count = {}, disliked = new Set();
   for (const p of Object.values(plays || {})) {
@@ -63,7 +63,7 @@ export function channelStats(plays, byId) {
   }
   return { count, disliked };
 }
-/** 1 曲の点(乱数抜き・純関数)。ctx = { genres, table, mood, channels } */
+/** 1曲の点(乱数抜き・純関数)。ctx = { genres, table, mood, channels } */
 export function score(s, ctx) {
   const sel = ctx.genres || [];
   const genre = sel.length ? s.g.filter((g) => sel.includes(g)).length / Math.max(1, s.g.length) : 0.5;
@@ -77,8 +77,8 @@ export function score(s, ctx) {
   return W.genre * genre + W.affinity * aff + W.time * time + W.channel * novelty - W.dislike * dislike - W.short * short;
 }
 /**
- * 候補を点の高い順に(純関数): 聞いた曲は外す。rnd は 0〜1 の乱数(ε・同点をほぐす)。
- * 戻り値 [{ song, score }]。全部聞いていれば []。
+ * 候補を点の高い順に(純関数): 聞いた曲は外す。rndは0〜1の乱数(ε・同点をほぐす)。
+ * 戻り値[{ song, score }]。全部聞いていれば[]。
  */
 export function rank(catalog, plays, settings, { hour = 12, mood = null, rnd = () => 0.5 } = {}) {
   const songs = Array.isArray(catalog?.songs) ? catalog.songs : Array.isArray(catalog) ? catalog : [];
@@ -90,7 +90,7 @@ export function rank(catalog, plays, settings, { hour = 12, mood = null, rnd = (
 }
 /** 選んだジャンルの数 → 抽選の中で同じジャンルを何曲まで入れるか(純関数) */
 export function perGenreOf(nGenres) { return nGenres > 0 ? Math.max(PER_GENRE, Math.ceil(POOL / nGenres)) : PER_GENRE; }
-/** 上位 POOL 件(同じジャンルは perGenre まで)から順位の重み(1 位 : 最下位 = 5 : 1)で 1 つ抽選(純関数・rnd を注入) */
+/** 上位POOL件(同じジャンルはperGenreまで)から順位の重み(1位 : 最下位 = 5 : 1)で1つ抽選(純関数・rndを注入) */
 export function draw(ranked, rnd = Math.random, perGenre = PER_GENRE) {
   if (!ranked.length) return null;
   const pool = [], per = {};
@@ -109,8 +109,8 @@ export function draw(ranked, rnd = Math.random, perGenre = PER_GENRE) {
   return pool[n - 1].song;
 }
 /**
- * 次に流す 1 曲(純関数・rnd を注入): まだ聞いていない曲から。全部聞いていれば、👎 以外でいちばん昔に聞いた曲(repeat: true)。
- * 戻り値 { song, repeat } か null(カタログが空)
+ * 次に流す1曲(純関数・rndを注入): まだ聞いていない曲から。全部聞いていれば、👎以外でいちばん昔に聞いた曲(repeat: true)。
+ * 戻り値{ song, repeat }かnull(カタログが空)
  */
 export function pick(catalog, plays, settings, opts = {}) {
   const rnd = opts.rnd || Math.random;
@@ -123,11 +123,11 @@ export function pick(catalog, plays, settings, opts = {}) {
   const s = old.length ? byId.get(old[0].id) : songs[0];
   return { song: s, repeat: true };
 }
-/** 聞いた曲を新しい順に n 件(消したものは除く) */
+/** 聞いた曲を新しい順にn件(消したものは除く) */
 export function recent(plays, n = 10) {
   return Object.values(plays || {}).filter(alive).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, n);
 }
-/** 「聞いた曲 N / 全体」 */
+/** 「聞いた曲N / 全体」 */
 export function stats(plays, catalog) {
   const songs = Array.isArray(catalog?.songs) ? catalog.songs : [];
   const ids = new Set(songs.map((s) => s.id));
@@ -136,9 +136,9 @@ export function stats(plays, catalog) {
   return { heard: n, total: songs.length, up, down, updated: typeof catalog?.updated === 'string' ? catalog.updated : null };
 }
 export const watchUrl = (id) => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
-/** サムネイル(v0.32.2・ふり返りの「今日の BGM」だけ。16:9・黒帯なし。CSP の img-src に i.ytimg.com) */
+/** サムネイル(v0.32.2・ふり返りの「今日のBGM」だけ。16:9・黒帯なし。CSPのimg-srcにi.ytimg.com) */
 export const thumbUrl = (id) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`;
-/** iPhone / iPad: YouTube アプリの URL スキーム。Android: intent(アプリが無ければブラウザへ) */
+/** iPhone / iPad: YouTubeアプリのURLスキーム。Android: intent(アプリが無ければブラウザへ) */
 export const appUrl = (id) => `youtube://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
 export const intentUrl = (id) => `intent://www.youtube.com/watch?v=${encodeURIComponent(id)}#Intent;package=com.google.android.youtube;scheme=https;S.browser_fallback_url=${encodeURIComponent(watchUrl(id))};end`;
 /** 端末の種類(純関数): 'ios' / 'android' / 'other' */
@@ -147,7 +147,7 @@ export function platformOf(ua = '', touchPoints = 0, platform = '') {
   if (/Android/.test(ua)) return 'android';
   return 'other';
 }
-/** 開く URL(純関数): app=true なら端末のアプリへ(無ければブラウザに落ちる)。other は常に watch URL */
+/** 開くURL(純関数): app=trueなら端末のアプリへ(無ければブラウザに落ちる)。otherは常にwatch URL */
 export function urlFor(id, app, plat) {
   if (!app) return watchUrl(id);
   if (plat === 'ios') return appUrl(id);
@@ -156,7 +156,7 @@ export function urlFor(id, app, plat) {
 }
 
 let catalogPromise = null, catalog = null;
-/** カタログ(同梱・SW の先読み)を一度だけ読む。すでにあれば同期的に返る(タップの中で await しないため) */
+/** カタログ(同梱・SWの先読み)を一度だけ読む。すでにあれば同期的に返る(タップの中でawaitしないため) */
 export function loadCatalog() {
   if (catalog) return Promise.resolve(catalog);
   if (!catalogPromise) catalogPromise = fetch(CATALOG_URL).then((r) => { if (!r.ok) throw new Error(`bgm ${r.status}`); return r.json(); }).then((j) => {
@@ -168,11 +168,11 @@ export function loadCatalog() {
 }
 export const catalogNow = () => catalog;
 /**
- * YouTube で開く(副作用)。iOS はアプリのスキーム(location.href・タップの中で)。Android は intent(アプリが無ければブラウザ)。それ以外は新しいタブ。
- * v0.32.3(実機 FB「ポップアップの警告のあと Web 版が開いた」): iOS の「1.5 秒たっても画面がそのままならブラウザで開く」保険を廃止。
- *   iOS はスキームを開く前に「"YouTube"で開きますか?」の確認を出すことがあり、その間に保険が window.open(ユーザー操作の外)を実行して ポップアップの警告 → Web 版、になっていた。
- *   代わりに 3 秒たっても画面が見えたままなら onStay(設定で「YouTube アプリで開く」を外す案内のトースト)。自動では何も開かない。
- * 戻り値は開いた URL(プローブ用)。opener / nav は差し替えられる(テスト)
+ * YouTubeで開く(副作用)。iOSはアプリのスキーム(location.href・タップの中で)。Androidはintent(アプリが無ければブラウザ)。それ以外は新しいタブ。
+ * v0.32.3(実機FB「ポップアップの警告のあとWeb版が開いた」): iOSの「1.5秒たっても画面がそのままならブラウザで開く」保険を廃止。
+ *   iOSはスキームを開く前に「"YouTube"で開きますか?」の確認を出すことがあり、その間に保険がwindow.open(ユーザー操作の外)を実行してポップアップの警告 → Web版、になっていた。
+ *   代わりに3秒たっても画面が見えたままならonStay(設定で「YouTubeアプリで開く」を外す案内のトースト)。自動では何も開かない。
+ * 戻り値は開いたURL(プローブ用)。opener / navは差し替えられる(テスト)
  */
 export const STAY_MS = 3000;
 export function openSong(id, { app = true, nav = null, opener = null, onStay = null } = {}) {
@@ -192,31 +192,31 @@ export function openSong(id, { app = true, nav = null, opener = null, onStay = n
   return url;
 }
 
-// ---- v0.94・F16-8: NFC タグ(ショートカット・ブックマーク)から 気分で 1 曲 ----
-// アプリ本体とは別の 小さなページ bgm.html(js/nfc.js)が、URL の指示だけで 曲を選んで YouTube を開く。
-// iPhone では ホーム画面のアプリと Safari の置き場所が 別なので、アプリの記録(聞いた曲・好き)は このページから 読めない → 要るものは URL に 持たせる(好きな曲の id・気分ごとのジャンル)。
+// ---- v0.94・F16-8: NFCタグ(ショートカット・ブックマーク)から気分で1曲 ----
+// アプリ本体とは別の小さなページbgm.html(js/nfc.js)が、URLの指示だけで曲を選んでYouTubeを開く。
+// iPhoneではホーム画面のアプリとSafariの置き場所が別なので、アプリの記録(聞いた曲・好き)はこのページから読めない → 要るものはURLに持たせる(好きな曲のid・気分ごとのジャンル)。
 export const NFC_PAGE = 'bgm.html';
 export const NFC_MOODS = ['focus', 'hype', 'fav'];
 export const NFC_LABELS = { focus: '静かに集中', hype: '気分を上げる', fav: '好きな曲' };
-export const NFC_HINTS = { focus: '勉強や 作業に。静かめの曲', hype: 'テンションを 上げたいとき', fav: 'くつろぐとき。聞いたことのある 好きな曲' };
+export const NFC_HINTS = { focus: '勉強や作業に。静かめの曲', hype: 'テンションを上げたいとき', fav: 'くつろぐとき。聞いたことのある好きな曲' };
 export const NFC_DEFAULT = Object.freeze({ focus: ['lofi', 'piano', 'classical', 'nature'], hype: ['edm', 'synthwave', 'kawaii'] });
 export const NFC_MAX_IDS = 40;
 export const NFC_HEARD_MAX = 300;
 const ID_RE = /^[A-Za-z0-9_-]{6,20}$/;
 const genreList = (v, fallback) => { const l = [...new Set((Array.isArray(v) ? v : []).filter((g) => typeof g === 'string' && GENRES.includes(g)))]; return l.length ? l : [...fallback]; };
-/** 気分ごとのジャンル(設定 settings.bgm.nfc)を正規化(純関数)。空や 壊れた値は 既定に戻す */
+/** 気分ごとのジャンル(設定settings.bgm.nfc)を正規化(純関数)。空や壊れた値は既定に戻す */
 export function normalizeNfc(raw) {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   return { focus: genreList(o.focus, NFC_DEFAULT.focus), hype: genreList(o.hype, NFC_DEFAULT.hype) };
 }
-/** 「好きな曲」に使う id(純関数): 好き を付けた曲を 新しい順に。3 曲に満たなければ、聞いた曲のうち ちがう を付けていないものを 足す。n 件まで */
+/** 「好きな曲」に使うid(純関数): 好きを付けた曲を新しい順に。3曲に満たなければ、聞いた曲のうちちがうを付けていないものを足す。n件まで */
 export function favIds(plays, n = NFC_MAX_IDS) {
   const list = Object.values(plays || {}).filter((p) => alive(p) && ID_RE.test(String(p.id))).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
   const liked = list.filter((p) => p.rating === 1).map((p) => p.id);
   const rest = liked.length >= 3 ? [] : list.filter((p) => p.rating !== 1 && p.rating !== -1).map((p) => p.id);
   return [...new Set([...liked, ...rest])].slice(0, n);
 }
-/** タグに書く URL(純関数)。mood が null なら 3 つから選ぶ画面。既定と同じジャンルは 書かない。app=false は a=0(ブラウザで開く) */
+/** タグに書くURL(純関数)。moodがnullなら3つから選ぶ画面。既定と同じジャンルは書かない。app=falseはa=0(ブラウザで開く) */
 export function nfcUrl(base, mood, { nfc = null, ids = [], app = true } = {}) {
   const g = normalizeNfc(nfc);
   const q = [];
@@ -227,14 +227,14 @@ export function nfcUrl(base, mood, { nfc = null, ids = [], app = true } = {}) {
   if (app === false) q.push('a=0');
   return String(base || NFC_PAGE).split(/[?#]/)[0] + (q.length ? '?' + q.join('&') : '');
 }
-/** URL の ? 以降を読む(純関数)。知らない気分は null(= 選ぶ画面)・知らないジャンルと 形の合わない id は 捨てる */
+/** URLの ? 以降を読む(純関数)。知らない気分はnull(= 選ぶ画面)・知らないジャンルと形の合わないidは捨てる */
 export function parseNfc(search) {
   const q = new URLSearchParams(String(search || '').replace(/^[^?]*\?/, '').replace(/#.*$/, ''));
   const split = (k) => String(q.get(k) || '').split('.').filter(Boolean);
   const m = q.get('m');
   return { mood: NFC_MOODS.includes(m) ? m : null, genres: normalizeNfc({ focus: split('f'), hype: split('h') }), ids: [...new Set(split('ids').filter((x) => ID_RE.test(x)))].slice(0, NFC_MAX_IDS), app: q.get('a') !== '0' };
 }
-/** その気分の 候補(純関数)。fav は URL の id(カタログから消えた曲も 流せる・題名は 空)。ほかは ジャンルが 1 つでも合う曲 */
+/** その気分の候補(純関数)。favはURLのid(カタログから消えた曲も流せる・題名は空)。ほかはジャンルが1つでも合う曲 */
 export function nfcCandidates(catalog, q, mood) {
   const songs = Array.isArray(catalog?.songs) ? catalog.songs : [];
   if (mood === 'fav') { const byId = new Map(songs.map((s) => [s.id, s])); return (q?.ids || []).map((id) => byId.get(id) || { id, t: '', g: [], m: [], d: null, c: '' }); }
@@ -242,8 +242,8 @@ export function nfcCandidates(catalog, q, mood) {
   return songs.filter((s) => s.g.some((g) => sel.includes(g)));
 }
 /**
- * 気分に合う 1 曲(純関数・rnd を注入)。heard = { id: 流した時刻(ms) }(このページが 自分で覚えた分)。
- * まだ流していない曲から 選ぶ(集中は ムードが focus / calm の曲を 2 倍の重みで)。ぜんぶ流していれば、昔に流した方の半分から(repeat: true)。候補が無ければ null
+ * 気分に合う1曲(純関数・rndを注入)。heard = { id: 流した時刻(ms) }(このページが自分で覚えた分)。
+ * まだ流していない曲から選ぶ(集中はムードがfocus / calmの曲を2倍の重みで)。ぜんぶ流していれば、昔に流した方の半分から(repeat: true)。候補が無ければnull
  */
 export function nfcPick(catalog, q, mood, heard = {}, rnd = Math.random) {
   const cands = nfcCandidates(catalog, q, mood);
@@ -257,7 +257,7 @@ export function nfcPick(catalog, q, mood, heard = {}, rnd = Math.random) {
   for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x < 0) return { song: pool[i], repeat }; }
   return { song: pool[pool.length - 1], repeat };
 }
-/** 流した印を足す(純関数)。壊れた値は捨て、新しい方から max 件だけ 残す */
+/** 流した印を足す(純関数)。壊れた値は捨て、新しい方からmax件だけ残す */
 export function nfcHeard(prev, id, now, max = NFC_HEARD_MAX) {
   const o = {};
   for (const [k, v] of Object.entries(prev && typeof prev === 'object' && !Array.isArray(prev) ? prev : {})) if (ID_RE.test(k) && Number.isFinite(v) && v > 0) o[k] = v;

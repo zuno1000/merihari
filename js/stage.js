@@ -1,36 +1,36 @@
-// merihari ─ stage.js: 予定のある日に 時間を つぶさない(v0.106・F32・FEATURES.STAGE で隔離)。すべて純関数。import は time.js だけ(store.js が normalizeStage を 使うので、store は 読まない)。
-// ユーザー要望(2026-11-30): 「1 時間の予定が 1 日を つぶす」しくみ(時間縮み・一口サイズの罠・隠れマルチタスク・区切り待ち)を アプリの側から 防ぐ。
-//   ①時間縮み → 予定の 手前の「使える時間」を 数字で 見せる(ahead)  ②隠れマルチタスク → 出る時刻を 計算して 預ける(leaveAt = 始まり − 準備と移動 − 余裕 10 分)。それまでは 忘れてよい
-//   ③一口サイズの罠 → 15 分だけ 始める(BITE_MIN)・タスクの「最初の一歩」・前回の セーブ(resumeOf)  ④区切り待ち → 1 日を 朝 / 昼 / 夜の 3 ステージに 分け、ステージごとに ボスを 1 つ(stagesOf・bossState)。予定の あとは「新しい区切り」(justEnded)
-// 予定(アンカー)= Google カレンダーの 予定の時間(busy。中身は 持っていない)と、自分で 置いた予定のうち 作業でないもの・「決まった作業」(授業・バイト)。自分で 置いた 作業の予定は アンカーに しない(ステージの中で やること)。
-// ひとことは アシスタントの場面(buddy.js の ahead_free / ahead_short / ahead_leave / stage_fresh)。ここは 材料(topic)だけを 返す。
+// merihari ─ stage.js: 予定のある日に時間をつぶさない(v0.106・F32・FEATURES.STAGEで隔離)。すべて純関数。importはtime.jsだけ(store.jsがnormalizeStageを使うので、storeは読まない)。
+// ユーザー要望(2026-11-30): 「1時間の予定が1日をつぶす」しくみ(時間縮み・一口サイズの罠・隠れマルチタスク・区切り待ち)をアプリの側から防ぐ。
+//   ①時間縮み → 予定の手前の「使える時間」を数字で見せる(ahead)  ②隠れマルチタスク → 出る時刻を計算して預ける(leaveAt = 始まり − 準備と移動 − 余裕10分)。それまでは忘れてよい
+//   ③一口サイズの罠 → 15分だけ始める(BITE_MIN)・タスクの「最初の一歩」・前回のセーブ(resumeOf)  ④区切り待ち → 1日を朝 / 昼 / 夜の3ステージに分け、ステージごとにボスを1つ(stagesOf・bossState)。予定のあとは「新しい区切り」(justEnded)
+// 予定(アンカー)= Googleカレンダーの予定の時間(busy。中身は持っていない)と、自分で置いた予定のうち作業でないもの・「決まった作業」(授業・バイト)。自分で置いた作業の予定はアンカーにしない(ステージの中でやること)。
+// ひとことはアシスタントの場面(buddy.jsのahead_free / ahead_short / ahead_leave / stage_fresh)。ここは材料(topic)だけを返す。
 import { hm, mm, fmtMin } from './time.js';
 
-/** 準備と移動に 足す 余裕(分) */
+/** 準備と移動に足す余裕(分) */
 export const BUFFER_MIN = 10;
-/** 準備と移動の 選び(分)と 既定 */
+/** 準備と移動の選び(分)と既定 */
 export const LEAD_CHOICES = Object.freeze([0, 15, 30, 45, 60, 90]);
 export const LEAD_DEFAULT = 30;
-/** 出る時刻の 何分前から「そろそろ」と 知らせるか */
+/** 出る時刻の何分前から「そろそろ」と知らせるか */
 export const SOON_MIN = 10;
-/** 予定の あと・ステージの 始まりから、何分のあいだ「新しい区切り」と 言うか */
+/** 予定のあと・ステージの始まりから、何分のあいだ「新しい区切り」と言うか */
 export const FRESH_MIN = 60;
-/** 一口サイズで 始める 長さ(分) */
+/** 一口サイズで始める長さ(分) */
 export const BITE_MIN = 15;
-/** ボスに これだけ 取り組めば「倒した」(分) */
+/** ボスにこれだけ取り組めば「倒した」(分) */
 export const BOSS_MIN = 15;
-/** これより 長い カレンダーの予定は 終日の予定と みなして アンカーに しない(分) */
+/** これより長いカレンダーの予定は終日の予定とみなしてアンカーにしない(分) */
 export const ALLDAY_MIN = 600;
-/** セーブ(次は ここから)の 長さと、何日前の ものまで 出すか */
+/** セーブ(次はここから)の長さと、何日前のものまで出すか */
 export const SAVE_MAX = 120, SAVE_DAYS = 30;
-/** 使える時間が これより 短いときは「短くても 1 つだけ」の 声かけ(分) */
+/** 使える時間がこれより短いときは「短くても1つだけ」の声かけ(分) */
 export const SHORT_MIN = 30;
-/** ホームの 行で 次の予定を 先に 見せる 幅(これより 先の 予定は ステージの 行に)(分) */
+/** ホームの行で次の予定を先に見せる幅(これより先の予定はステージの行に)(分) */
 export const NEAR_MIN = 360;
-/** 3 ステージ: 朝(〜12:00)/ 昼(12:00〜18:00)/ 夜(18:00〜) */
+/** 3ステージ: 朝(〜12:00)/ 昼(12:00〜18:00)/ 夜(18:00〜) */
 export const STAGE_DEFS = Object.freeze([{ id: 'am', name: '朝', to: 720 }, { id: 'pm', name: '昼', to: 1080 }, { id: 'night', name: '夜', to: null }]);
 export const STAGE_IDS = Object.freeze(STAGE_DEFS.map((s) => s.id));
-/** 作業時間帯を 決めていない日の 1 日の 幅 */
+/** 作業時間帯を決めていない日の1日の幅 */
 export const DAY_FROM = 420, DAY_TO = 1380;
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -38,12 +38,12 @@ const alive = (x) => isObj(x) && !x.deletedAt;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const dayNo = (key) => { const [y, m, d] = String(key).split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
 
-/** 設定 settings.stage を正規化(純関数): enabled(既定は 入)・lead(準備と移動の 既定の分) */
+/** 設定settings.stageを正規化(純関数): enabled(既定は入)・lead(準備と移動の既定の分) */
 export function normalizeStage(raw) {
   const o = isObj(raw) ? raw : {};
   return { enabled: o.enabled !== false, lead: LEAD_CHOICES.includes(o.lead) ? o.lead : LEAD_DEFAULT };
 }
-/** 端末だけの 控え local.stage を正規化(純関数): その日の分だけ(日付が 替わったら 空に)。boss = ステージごとの ボス・lead = 予定ごとの 準備と移動・held = 出る時刻を 預けた 予定 */
+/** 端末だけの控えlocal.stageを正規化(純関数): その日の分だけ(日付が替わったら空に)。boss = ステージごとのボス・lead = 予定ごとの準備と移動・held = 出る時刻を預けた予定 */
 export function normalizeDay(raw, date) {
   const o = isObj(raw) && raw.date === date ? raw : {};
   const boss = {}, lead = {}, held = {};
@@ -56,7 +56,7 @@ export function normalizeDay(raw, date) {
   return { date, boss, lead, held };
 }
 
-/** その カテゴリの 自分で 置いた予定は アンカー(時間の 決まった 用事)か。作業(「決まった作業」を 除く)・休憩・ダラダラ・睡眠は アンカーに しない。純関数 */
+/** そのカテゴリの自分で置いた予定はアンカー(時間の決まった用事)か。作業(「決まった作業」を除く)・休憩・ダラダラ・睡眠はアンカーにしない。純関数 */
 export function isAnchorCat(settings, catId) {
   const c = (Array.isArray(settings?.categories) ? settings.categories : []).find((x) => isObj(x) && x.id === catId);
   if (!c || catId === 'sleep') return false;
@@ -67,9 +67,9 @@ export function isAnchorCat(settings, catId) {
 }
 
 /**
- * その日の 予定(アンカー)の 一覧(純関数・始まりの 早い順・重なるものは 1 つに)。
- * opts = { date, busy:[{ start, end }](分), plans:[{ s, e, categoryId, note }](plan.planBlocksOf の形), settings, noteOf(startMin) → カレンダーの予定に 付けた メモ, leads:{ 鍵: 分 }(予定ごとの 準備と移動) }
- * 戻り値 [{ key:'日付|始まり', start, end, name, src:'cal'|'plan', lead, leaveAt }]。leaveAt = 始まり − 準備と移動 − 余裕 10 分(出る時刻。0 より 前には しない)
+ * その日の予定(アンカー)の一覧(純関数・始まりの早い順・重なるものは1つに)。
+ * opts = { date, busy:[{ start, end }](分), plans:[{ s, e, categoryId, note }](plan.planBlocksOfの形), settings, noteOf(startMin) → カレンダーの予定に付けたメモ, leads:{鍵: 分}(予定ごとの準備と移動) }
+ * 戻り値[{ key:'日付|始まり', start, end, name, src:'cal'|'plan', lead, leaveAt }]。leaveAt = 始まり − 準備と移動 − 余裕10分(出る時刻。0より前にはしない)
  */
 export function anchorsOf({ date, busy = [], plans = [], settings = null, noteOf = null, leads = null } = {}) {
   const st = normalizeStage(settings?.stage);
@@ -98,8 +98,8 @@ export function anchorsOf({ date, busy = [], plans = [], settings = null, noteOf
 }
 
 /**
- * いまから 次の予定まで(純関数)。予定の 最中なら state:'in'、この先に 無ければ null。
- * 戻り値 { state:'free'|'soon'|'leave'|'in', anchor, leaveAt, freeMin }: free = 出る時刻まで まだ ある / soon = あと SOON_MIN 分以内 / leave = 出る時刻を 過ぎた(予定は まだ)
+ * いまから次の予定まで(純関数)。予定の最中ならstate:'in'、この先に無ければnull。
+ * 戻り値{ state:'free'|'soon'|'leave'|'in', anchor, leaveAt, freeMin }: free = 出る時刻までまだある / soon = あとSOON_MIN分以内 / leave = 出る時刻を過ぎた(予定はまだ)
  */
 export function ahead(anchors, nowMin) {
   const list = Array.isArray(anchors) ? anchors : [];
@@ -110,22 +110,22 @@ export function ahead(anchors, nowMin) {
   const freeMin = Math.max(0, up.leaveAt - nowMin);
   return { state: nowMin >= up.leaveAt ? 'leave' : freeMin <= SOON_MIN ? 'soon' : 'free', anchor: up, leaveAt: up.leaveAt, freeMin };
 }
-/** 終わって FRESH_MIN 分以内の 予定(いちばん 新しいもの)。予定の 最中や 無ければ null。純関数 */
+/** 終わってFRESH_MIN分以内の予定(いちばん新しいもの)。予定の最中や無ければnull。純関数 */
 export function justEnded(anchors, nowMin, within = FRESH_MIN) {
   const list = Array.isArray(anchors) ? anchors : [];
   if (list.some((a) => a.start <= nowMin && nowMin < a.end)) return null;
   const done = list.filter((a) => a.end <= nowMin && nowMin - a.end < within);
   return done.length ? done[done.length - 1] : null;
 }
-/** 使える時間に ポモドーロが 何セット 入るか(最後の 休憩は 数えない)。純関数 */
+/** 使える時間にポモドーロが何セット入るか(最後の休憩は数えない)。純関数 */
 export function fits(freeMin, work = 25, rest = 5) {
   const w = Math.max(1, +work || 25), r = Math.max(0, +rest || 0);
   return freeMin >= w ? Math.floor((freeMin + r) / (w + r)) : 0;
 }
 
 /**
- * 今日の 3 ステージ(純関数)。win = 作業時間帯 { start, end }(無ければ 7:00〜23:00)。予定の「出る時刻〜終わり」は 使えない時間として 引く。長さの 無い ステージは 出さない。
- * 戻り値 [{ id, name, from, to, usableMin(ステージぜんぶで 使える分), leftMin(いまから 使える分), state:'past'|'now'|'next' }]
+ * 今日の3ステージ(純関数)。win = 作業時間帯{ start, end }(無ければ7:00〜23:00)。予定の「出る時刻〜終わり」は使えない時間として引く。長さの無いステージは出さない。
+ * 戻り値[{ id, name, from, to, usableMin(ステージぜんぶで使える分), leftMin(いまから使える分), state:'past'|'now'|'next' }]
  */
 export function stagesOf({ win = null, anchors = [], nowMin = 0 } = {}) {
   const from0 = isObj(win) && Number.isFinite(win.start) ? win.start : DAY_FROM;
@@ -141,13 +141,13 @@ export function stagesOf({ win = null, anchors = [], nowMin = 0 } = {}) {
   }
   return out;
 }
-/** いまの ステージ(無ければ 次の ステージ。どちらも 無ければ null)。純関数 */
+/** いまのステージ(無ければ次のステージ。どちらも無ければnull)。純関数 */
 export const currentStage = (stages) => (Array.isArray(stages) ? stages.find((s) => s.state === 'now') || stages.find((s) => s.state === 'next') || null : null);
 
 const keyMatch = (e, k) => (k.taskId ? e.taskId === k.taskId : !e.taskId && e.categoryId === k.categoryId);
-/** セーブの文を 整える(純関数): 空白を 詰めて SAVE_MAX 字まで */
+/** セーブの文を整える(純関数): 空白を詰めてSAVE_MAX字まで */
 export const cleanSave = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, SAVE_MAX) : '');
-/** その 作業(key = { taskId, categoryId }。タスクが あれば タスクで、無ければ タスクを 付けていない その カテゴリで)の、いちばん 新しい 閉じた記録。skipId は 除く。純関数 */
+/** その作業(key = { taskId, categoryId }。タスクがあればタスクで、無ければタスクを付けていないそのカテゴリで)の、いちばん新しい閉じた記録。skipIdは除く。純関数 */
 export function latestOf(entries, key, skipId = null) {
   let best = null, bk = '';
   for (const e of Object.values(isObj(entries) ? entries : {})) {
@@ -157,7 +157,7 @@ export function latestOf(entries, key, skipId = null) {
   }
   return best;
 }
-/** 前回の セーブ(「次は ここから」): その 作業の いちばん 新しい 記録に 残した 文。あとから 同じ 作業を セーブなしで 記録したら 出さない。SAVE_DAYS 日より 前も 出さない。{ text, date, id } | null。純関数 */
+/** 前回のセーブ(「次はここから」): その作業のいちばん新しい記録に残した文。あとから同じ作業をセーブなしで記録したら出さない。SAVE_DAYS日より前も出さない。{ text, date, id } | null。純関数 */
 export function resumeOf(entries, key, today, skipId = null) {
   const e = latestOf(entries, key, skipId), text = e ? cleanSave(e.save) : '';
   if (!text || !DATE_RE.test(String(today)) || dayNo(today) - dayNo(e.date) > SAVE_DAYS) return null;
@@ -165,8 +165,8 @@ export function resumeOf(entries, key, today, skipId = null) {
 }
 
 /**
- * ボスの 様子(純関数): boss = { taskId, categoryId }・stage = { from, to }。その ステージの 時間に ボスへ 取り組んだ分(タスクなら その タスク、カテゴリなら その カテゴリの 記録)。
- * 戻り値 { min, done }: done = BOSS_MIN 分以上 取り組んだ か、タスクが 済んだ
+ * ボスの様子(純関数): boss = { taskId, categoryId }・stage = { from, to }。そのステージの時間にボスへ取り組んだ分(タスクならそのタスク、カテゴリならそのカテゴリの記録)。
+ * 戻り値{ min, done }: done = BOSS_MIN分以上取り組んだか、タスクが済んだ
  */
 export function bossState({ entries = {}, tasks = {}, boss = null, stage = null, date, nowMin = 1440 } = {}) {
   if (!isObj(boss) || !isObj(stage)) return { min: 0, done: false };
@@ -181,9 +181,9 @@ export function bossState({ entries = {}, tasks = {}, boss = null, stage = null,
 }
 
 /**
- * アシスタントに 渡す 話題(純関数)。opts = { anchors, stages, nowMin, open(記録中か), lastEndMin(今日の 最後の 記録の 終わり | null) }
- * 戻り値 { key, vars, urgent } | null:
- *   ahead_leave(出る時刻が 近い / 過ぎた・urgent)/ stage_fresh(予定が 終わって 60 分以内で、まだ 何も 記録していないとき。次の予定の 話より 先)/ ahead_free(出る時刻まで SHORT_MIN 分以上)/ ahead_short(5 分〜SHORT_MIN 分)/ stage_fresh(ステージの 始まり)
+ * アシスタントに渡す話題(純関数)。opts = { anchors, stages, nowMin, open(記録中か), lastEndMin(今日の最後の記録の終わり | null) }
+ * 戻り値{ key, vars, urgent } | null:
+ *   ahead_leave(出る時刻が近い / 過ぎた・urgent)/ stage_fresh(予定が終わって60分以内で、まだ何も記録していないとき。次の予定の話より先)/ ahead_free(出る時刻までSHORT_MIN分以上)/ ahead_short(5分〜SHORT_MIN分)/ stage_fresh(ステージの始まり)
  */
 export function topic({ anchors = [], stages = [], nowMin = 0, open = false, lastEndMin = null } = {}) {
   const a = ahead(anchors, nowMin);
@@ -192,20 +192,20 @@ export function topic({ anchors = [], stages = [], nowMin = 0, open = false, las
   const cur = (Array.isArray(stages) ? stages : []).find((s) => s.state === 'now') || null;
   const je = justEnded(anchors, nowMin);
   const fresh = (since) => !open && !!cur && nowMin - since < FRESH_MIN && (lastEndMin == null || lastEndMin <= since) && cur.leftMin >= BITE_MIN;
-  if (je && fresh(je.end) && (!a || a.freeMin >= SHORT_MIN)) return { key: 'stage_fresh', vars: { stage: cur.name }, urgent: false }; // 予定の あと(区切り待ちに なりやすい所)は、次の予定の 話より 先に
+  if (je && fresh(je.end) && (!a || a.freeMin >= SHORT_MIN)) return { key: 'stage_fresh', vars: { stage: cur.name }, urgent: false }; // 予定のあと(区切り待ちになりやすい所)は、次の予定の話より先に
   if (a && a.freeMin >= SHORT_MIN && a.freeMin <= NEAR_MIN) return { key: 'ahead_free', vars: { time: mm(a.leaveAt % 1440), free: fmtMin(a.freeMin) }, urgent: false };
   if (a && a.freeMin >= 5 && a.freeMin < SHORT_MIN) return { key: 'ahead_short', vars: { free: fmtMin(a.freeMin) }, urgent: false };
   if (cur && !je && fresh(cur.from)) return { key: 'stage_fresh', vars: { stage: cur.name }, urgent: false };
   return null;
 }
-/** ショートカットに 渡す 通知の文(ポモドーロと 同じ形「YYYY/MM/DD HH:MM|文」)。純関数 */
+/** ショートカットに渡す通知の文(ポモドーロと同じ形「YYYY/MM/DD HH:MM|文」)。純関数 */
 export function notifyLine(ymd, hmStr, anchor) {
-  return `${ymd} ${hmStr}|メリハリ: 出る時刻です(${mm(anchor.start % 1440)} ${anchor.name})。続きは ひとこと セーブして`;
+  return `${ymd} ${hmStr}|メリハリ: 出る時刻です(${mm(anchor.start % 1440)} ${anchor.name})。続きはひとことセーブして`;
 }
 
 /**
- * ホームの 時間の 帯(v0.107・F32-10)の 形(純関数): 今日の ステージ ぜんぶを 0〜100 の 横幅に。
- * 戻り値 { from, to, now(0〜100), blocks:[{ l, w, kind:'lead'|'busy' }](出る時刻〜始まり = lead / 予定の 最中 = busy), marks:[{ id, name, l, w, state }] } | null(ステージが 無い)
+ * ホームの時間の帯(v0.107・F32-10)の形(純関数): 今日のステージぜんぶを0〜100の横幅に。
+ * 戻り値{ from, to, now(0〜100), blocks:[{ l, w, kind:'lead'|'busy' }](出る時刻〜始まり = lead / 予定の最中 = busy), marks:[{ id, name, l, w, state }] } | null(ステージが無い)
  */
 export function barOf({ stages = [], anchors = [], nowMin = 0 } = {}) {
   const st = Array.isArray(stages) ? stages : [];

@@ -1,9 +1,9 @@
-// merihari ─ ui-pomo.js: ポモドーロ(v0.72・F25・FEATURES.POMO)の画面。計算は pomo.js(純関数)。
-// 始める(startPomo)= 走っている回を local.pomo に置くだけ。タイマーの間は 記録に触らない。
-// v0.73(ユーザー要望「タイマーどおりに うまくいくかは分からないので、記録に反映する前に ワンクッション。タイマー終了・おつかれさま の ねぎらう画面を。アシスタントも組み込む」):
-//   全セットが済んだとき(か「終わる」を押したとき)に finishSheet = アシスタントの ねぎらい+作業の合計+「どこまで できた?」(セット数・休憩も記録するか)+記録の案 →
-//   「この内容で記録する」で はじめて 記録を置く(「記録しない」も選べる)。アプリを閉じていた間に終わった回は、開き直したときに 同じシートを出す(pomoCheck)。
-// タイマーの数字は 1 秒ごとに textContent だけ。
+// merihari ─ ui-pomo.js: ポモドーロ(v0.72・F25・FEATURES.POMO)の画面。計算はpomo.js(純関数)。
+// 始める(startPomo)= 走っている回をlocal.pomoに置くだけ。タイマーの間は記録に触らない。
+// v0.73(ユーザー要望「タイマーどおりにうまくいくかは分からないので、記録に反映する前にワンクッション。タイマー終了・おつかれさまのねぎらう画面を。アシスタントも組み込む」):
+//   全セットが済んだとき(か「終わる」を押したとき)にfinishSheet = アシスタントのねぎらい+作業の合計+「どこまでできた?」(セット数・休憩も記録するか)+記録の案 →
+//   「この内容で記録する」ではじめて記録を置く(「記録しない」も選べる)。アプリを閉じていた間に終わった回は、開き直したときに同じシートを出す(pomoCheck)。
+// タイマーの数字は1秒ごとにtextContentだけ。
 import { el, toast, svg, sheet } from './ui.js';
 import * as store from './store.js';
 import * as pomo from './pomo.js';
@@ -15,14 +15,14 @@ import { bubble, buddyOn } from './ui-buddy.js';
 import { dateKey, minuteOfDay, effectiveDay, fmtMinJa } from './time.js';
 import { FEATURES } from './features.js';
 
-import { resumeHint, saveField } from './ui-stage.js'; // v0.106・F32-4: 前回の セーブと、終えるときの セーブ
+import { resumeHint, saveField } from './ui-stage.js'; // v0.106・F32-4: 前回のセーブと、終えるときのセーブ
 const S = () => store.state.data.settings;
 const P = () => pomo.normalizePomo(S().pomo);
 export const pomoOn = () => FEATURES.POMO && !!store.state.data.meta.setupAt && P().enabled;
-/** 走っている回(無ければ null)。終わっていても 確かめるまでは残る */
+/** 走っている回(無ければnull)。終わっていても確かめるまでは残る */
 export const runNow = () => (FEATURES.POMO ? pomo.normalizeRun(store.state.local.pomo) : null);
 const setRun = (run) => { store.state.local.pomo = run; store.saveLocal(); };
-/** 休憩として記録するカテゴリ(種別が休憩の 先頭)。無ければ null(休憩は記録しない) */
+/** 休憩として記録するカテゴリ(種別が休憩の先頭)。無ければnull(休憩は記録しない) */
 function restCategory() {
   const c = S().categories.filter((x) => !x.archived && store.kindRole(S(), x.kind).rest).sort((a, b) => (a.order || 0) - (b.order || 0))[0];
   return c ? c.id : null;
@@ -31,9 +31,9 @@ const pad = (n) => String(n).padStart(2, '0');
 const fmt = (ms) => { const d = new Date(ms); return { ymd: `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`, hm: `${pad(d.getHours())}:${pad(d.getMinutes())}` }; };
 const nameOf = (run) => { const t = run.taskId ? store.state.data.tasks[run.taskId] : null; return t && !t.deletedAt ? t.name : catOf(run.categoryId).name; };
 
-// ---- 音・ふるえ・画面を消さない(どれも できる端末だけ・失敗しても黙って続ける) ----
+// ---- 音・ふるえ・画面を消さない(どれもできる端末だけ・失敗しても黙って続ける) ----
 let ac = null;
-/** タップの中で呼んでおく(iOS は 操作の中で作った AudioContext でないと鳴らない) */
+/** タップの中で呼んでおく(iOSは操作の中で作ったAudioContextでないと鳴らない) */
 function armSound() {
   if (!P().sound) return;
   try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; if (!ac || ac.state === 'closed') ac = new AC(); if (ac.state === 'suspended') ac.resume().catch(() => {}); } catch { /* 音が出せない端末 */ }
@@ -60,15 +60,15 @@ async function keepAwake(on) {
   } catch { lock = null; }
 }
 
-/** ショートカットへ 区切りの予定を渡す URL(notify が有効なときだけ使う)。fromMs より後の区切りだけ */
+/** ショートカットへ区切りの予定を渡すURL(notifyが有効なときだけ使う)。fromMsより後の区切りだけ */
 export function notifyUrl(run, fromMs = 0) {
   const text = pomo.notifyText(run, fmt, fromMs);
   return text ? `shortcuts://run-shortcut?name=${encodeURIComponent(P().shortcut)}&input=text&text=${encodeURIComponent(text)}` : null;
 }
 
 /**
- * 始める(v0.79: ホームの「タイマーで始める ›」→ startSheet の「▶ 25 分 × 2 セット 始める」)。走っている回を置くだけ(記録は まだ置かない)。notify が有効なら 全セットの区切りを ショートカットへ渡す(アプリを離れる)。
- * opts = { categoryId, taskId, sets, nav(テスト用: URL を受け取る関数) }。戻り値は 走っている回
+ * 始める(v0.79: ホームの「タイマーで始める ›」→ startSheetの「▶ 25分 × 2セット始める」)。走っている回を置くだけ(記録はまだ置かない)。notifyが有効なら全セットの区切りをショートカットへ渡す(アプリを離れる)。
+ * opts = { categoryId, taskId, sets, nav(テスト用: URLを受け取る関数) }。戻り値は走っている回
  */
 export function startPomo({ categoryId, taskId = null, sets = null, nav = null }) {
   const p = P();
@@ -77,13 +77,13 @@ export function startPomo({ categoryId, taskId = null, sets = null, nav = null }
   if (!run) return null;
   dismissed = 0;
   setRun(run);
-  toast(`${p.work} 分 × ${run.sets} セット を開始`);
+  toast(`${p.work}分 × ${run.sets}セットを開始`);
   if (p.notify) { const url = notifyUrl(run); if (url) { if (nav) nav(url); else location.href = url; } }
   return run;
 }
 /**
- * 始める前の ワンクッション(v0.79・ユーザー要望「ポモドーロは メインでは使わないので、始めるまでに ワンクッション置いてよい」): ホームの「タイマーで始める ›」から。
- * やること → 作業 / 休憩 / 合計 のタイル → セット数のチップ(選んだ数は 設定に覚える)→ 終わる時刻 →「▶ 25 分 × 2 セット 始める」。after = 始めたあとに呼ぶ(描き直し)
+ * 始める前のワンクッション(v0.79・ユーザー要望「ポモドーロはメインでは使わないので、始めるまでにワンクッション置いてよい」): ホームの「タイマーで始める ›」から。
+ * やること → 作業 / 休憩 / 合計のタイル → セット数のチップ(選んだ数は設定に覚える)→ 終わる時刻 →「▶ 25分 × 2セット始める」。after = 始めたあとに呼ぶ(描き直し)
  */
 export function startSheet({ categoryId, taskId = null, after = null }) {
   const name = nameOf({ categoryId, taskId });
@@ -99,16 +99,16 @@ export function startSheet({ categoryId, taskId = null, after = null }) {
       el('h2.pm-fin-h', 'タイマーで始める'),
       el('p.pm-go-name', [el('i.dot', { style: { background: catOf(categoryId).color }, 'aria-hidden': 'true' }), el('b', name)]),
       ...(hint ? [el('p.sg-hint', hint)] : []),
-      el('div.pm-tiles', [tile('作業', `${p.work} 分`), tile('休憩', `${p.rest} 分`), tile('合計', fmtMinJa(total))]),
+      el('div.pm-tiles', [tile('作業', `${p.work}分`), tile('休憩', `${p.rest}分`), tile('合計', fmtMinJa(total))]),
       el('h3.help-h', 'セット数'),
       el('div.pm-sets', { role: 'group', 'aria-label': 'セット数' }, [
-        ...ns.map((k) => el('button.chip.sm2', { type: 'button', class: `chip sm2${k === p.sets ? ' on' : ''}`, 'aria-pressed': k === p.sets ? 'true' : 'false', 'aria-label': `${k} セット`, onclick: () => { S().pomo = { ...p, sets: k }; store.touchSettings(); sync.autoSync(); draw(); } }, String(k))),
-        el('span.pm-total', `${fmt(Date.now() + total * 60000).hm} ごろ まで`),
+        ...ns.map((k) => el('button.chip.sm2', { type: 'button', class: `chip sm2${k === p.sets ? ' on' : ''}`, 'aria-pressed': k === p.sets ? 'true' : 'false', 'aria-label': `${k}セット`, onclick: () => { S().pomo = { ...p, sets: k }; store.touchSettings(); sync.autoSync(); draw(); } }, String(k))),
+        el('span.pm-total', `${fmt(Date.now() + total * 60000).hm}ごろまで`),
       ]),
-      el('p.muted.small', '終わったら、できた分を確かめてから 記録します。作業と休憩の長さは 設定 › ポモドーロ で変えられます。'),
+      el('p.muted.small', '終わったら、できた分を確かめてから記録します。作業と休憩の長さは設定 › ポモドーロで変えられます。'),
       el('div.row.pm-fin-btns', [
         el('button.btn', { type: 'button', onclick: () => close() }, 'やめる'),
-        el('button.btn.primary.grow', { type: 'button', 'aria-label': `${name} を ${p.work} 分 × ${p.sets} セット 始める`, onclick: () => { close(); startPomo({ categoryId, taskId, sets: p.sets }); if (after) after(); } }, `▶ ${p.work} 分 × ${p.sets} セット 始める`),
+        el('button.btn.primary.grow', { type: 'button', 'aria-label': `${name}を${p.work}分 × ${p.sets}セット始める`, onclick: () => { close(); startPomo({ categoryId, taskId, sets: p.sets }); if (after) after(); } }, `▶ ${p.work}分 × ${p.sets}セット始める`),
       ]),
     );
   };
@@ -117,9 +117,9 @@ export function startSheet({ categoryId, taskId = null, after = null }) {
 /** その回を片づける(記録には触らない) */
 export function clearPomo() { if (store.state.local.pomo) setRun(null); keepAwake(false); }
 
-let dismissed = 0; // 確認のシートを 決めずに閉じた回(startMs)。同じ回を 15 秒ごとに出し直さない(ホームのカードの「記録を決める」と、次に開いたときに また出る)
+let dismissed = 0; // 確認のシートを決めずに閉じた回(startMs)。同じ回を15秒ごとに出し直さない(ホームのカードの「記録を決める」と、次に開いたときにまた出る)
 /**
- * 終わっているのに まだ確かめていない回があれば 確認のシートを出す(起動時・復帰時は force・あとは 15 秒ごと)。出したら true
+ * 終わっているのにまだ確かめていない回があれば確認のシートを出す(起動時・復帰時はforce・あとは15秒ごと)。出したらtrue
  */
 export function pomoCheck(ctx, { force = false } = {}) {
   const run = runNow();
@@ -131,8 +131,8 @@ export function pomoCheck(ctx, { force = false } = {}) {
 }
 
 /**
- * 確認のシート(ワンクッション): アシスタントの ねぎらい →「タイマー終了。おつかれさま」→ 作業の合計・セット・時間 →「どこまで できた?」(セット数のチップ・休憩も記録する)→ 記録の案 →
- * 「この内容で記録する」/「記録しない」。stopMs を渡すと 途中でやめるとき(そこまでの分・「タイマーに戻る」つき)。after = 閉じたあとに呼ぶ(描き直し)
+ * 確認のシート(ワンクッション): アシスタントのねぎらい →「タイマー終了。おつかれさま」→ 作業の合計・セット・時間 →「どこまでできた?」(セット数のチップ・休憩も記録する)→ 記録の案 →
+ * 「この内容で記録する」/「記録しない」。stopMsを渡すと途中でやめるとき(そこまでの分・「タイマーに戻る」つき)。after = 閉じたあとに呼ぶ(描き直し)
  */
 export function finishSheet(run, stopMs, after) {
   const early = stopMs != null;
@@ -150,14 +150,14 @@ export function finishSheet(run, stopMs, after) {
     const list = pomo.spans(run, endMs, { sets, rest });
     const sm = pomo.summary(list);
     const tile = (k, v) => el('div.pm-tile', [el('span.pm-tk', k), el('b.pm-tv', v)]);
-    const record = () => { const n = addSpans(list.map(toEntry)); const memo = save ? save.value() : ''; if (n && memo) saveLatest({ taskId: run.taskId || null, categoryId: run.categoryId }, memo); finish(n ? `作業 ${fmtMinJa(sm.workMin)} を記録しました` : '記録するものは ありませんでした'); };
+    const record = () => { const n = addSpans(list.map(toEntry)); const memo = save ? save.value() : ''; if (n && memo) saveLatest({ taskId: run.taskId || null, categoryId: run.categoryId }, memo); finish(n ? `作業${fmtMinJa(sm.workMin)}を記録しました` : '記録するものはありませんでした'); };
     body.replaceChildren(...[
       bubble('pomo_done', { n: sm.sets || maxSets || 1, min: sm.workMin }, 'happy'),
-      el('h2.pm-fin-h', buddyOn() ? (early ? 'ここまで' : 'タイマー終了') : (early ? 'ここまで。おつかれさま' : 'タイマー終了。おつかれさま')), // v0.93: ねぎらいは 上の吹き出しが言う(二重に言わない)
+      el('h2.pm-fin-h', buddyOn() ? (early ? 'ここまで' : 'タイマー終了') : (early ? 'ここまで。おつかれさま' : 'タイマー終了。おつかれさま')), // v0.93: ねぎらいは上の吹き出しが言う(二重に言わない)
       el('div.pm-tiles', [tile('作業', fmtMinJa(sm.workMin)), tile('セット', `${sm.sets} / ${run.sets}`), tile('時間', list.length ? `${fmt(list[0].startMs).hm}–${fmt(list[list.length - 1].endMs).hm}` : '–')]),
-      maxSets ? el('h3.help-h', 'どこまで できた?') : el('p.muted', '1 分に満たないので、記録するものは ありません。'),
-      maxSets ? el('p.muted.small', 'まだ記録には入れていません。タイマーどおりに いかなかったら、できた分に直してから 記録してください(あとで カレンダーからも直せます)。') : null,
-      maxSets > 1 ? el('div.chips.small.pm-how', { role: 'group', 'aria-label': 'できたセット数' }, Array.from({ length: maxSets }, (_, i) => i + 1).map((k) => el('button.chip.sm2', { type: 'button', class: `chip sm2${k === sets ? ' on' : ''}`, 'aria-pressed': k === sets ? 'true' : 'false', onclick: () => { sets = k; draw(); } }, `${k} セット`))) : null,
+      maxSets ? el('h3.help-h', 'どこまでできた?') : el('p.muted', '1分に満たないので、記録するものはありません。'),
+      maxSets ? el('p.muted.small', 'まだ記録には入れていません。タイマーどおりにいかなかったら、できた分に直してから記録してください(あとでカレンダーからも直せます)。') : null,
+      maxSets > 1 ? el('div.chips.small.pm-how', { role: 'group', 'aria-label': 'できたセット数' }, Array.from({ length: maxSets }, (_, i) => i + 1).map((k) => el('button.chip.sm2', { type: 'button', class: `chip sm2${k === sets ? ' on' : ''}`, 'aria-pressed': k === sets ? 'true' : 'false', onclick: () => { sets = k; draw(); } }, `${k}セット`))) : null,
       maxSets > 1 && run.restId ? el('label.row.field', [el('input', { type: 'checkbox', checked: rest, onchange: (e) => { rest = e.target.checked; draw(); } }), el('span', '休憩も記録する')]) : null,
       list.length ? el('div.list.pm-plan', list.map((s) => el('div.pm-prow', [
         el('span.pm-pt', `${fmt(s.startMs).hm}–${fmt(s.endMs).hm}`),
@@ -176,8 +176,8 @@ export function finishSheet(run, stopMs, after) {
 }
 
 /**
- * タイマーのカード(ホームの「次はこれ」の中): 残りの輪と数字・「作業 2 / 4 セット」・名前・「17:40 まで・次は 休憩 5 分」・♪(BGM の 1 曲)・終わる。
- * 全セットが済んでいて まだ確かめていないときは「タイマー終了」と「記録を決める」。act = { rerender(), ctx }。走っていなければ null
+ * タイマーのカード(ホームの「次はこれ」の中): 残りの輪と数字・「作業2 / 4セット」・名前・「17:40まで・次は休憩5分」・♪(BGMの1曲)・終わる。
+ * 全セットが済んでいてまだ確かめていないときは「タイマー終了」と「記録を決める」。act = { rerender(), ctx }。走っていなければnull
  */
 export function pomoCard(act) {
   const run = runNow();
@@ -186,7 +186,7 @@ export function pomoCard(act) {
   const color = catOf(run.categoryId).color;
   if (pomo.phaseAt(run, Date.now()).kind === 'done') {
     return { node: el('section.now-card.big.pm-card.done', { style: { borderLeftColor: color } }, [
-      el('div.pm-side', [el('span.pm-ph', 'タイマー終了'), el('div.pm-name', [el('b', name), el('span.sub.muted', '記録は まだ入れていません')]),
+      el('div.pm-side', [el('span.pm-ph', 'タイマー終了'), el('div.pm-name', [el('b', name), el('span.sub.muted', '記録はまだ入れていません')]),
         el('div.row.pm-btns', el('button.btn.sm.primary', { type: 'button', onclick: () => finishSheet(run, null, act.rerender) }, '記録を決める'))]),
     ]), tick: () => {} };
   }
@@ -201,16 +201,16 @@ export function pomoCard(act) {
     const key = `${ph.kind}:${ph.set}`;
     if (key !== last && ph.kind !== 'done') {
       last = key;
-      phase.textContent = ph.kind === 'rest' ? `休憩(${ph.set} / ${ph.sets} セット おわり)` : `作業 ${ph.set} / ${ph.sets} セット`;
-      sub.textContent = `${fmt(ph.endMs).hm} まで・次は ${ph.next === 'rest' ? `休憩 ${run.rest} 分` : ph.next === 'work' ? `作業 ${run.work} 分` : 'おわり'}`;
+      phase.textContent = ph.kind === 'rest' ? `休憩(${ph.set} / ${ph.sets}セットおわり)` : `作業${ph.set} / ${ph.sets}セット`;
+      sub.textContent = `${fmt(ph.endMs).hm}まで・次は${ph.next === 'rest' ? `休憩${run.rest}分` : ph.next === 'work' ? `作業${run.work}分` : 'おわり'}`;
       node.classList.toggle('rest', ph.kind === 'rest');
     }
     return ph;
   };
-  // BGM(F16): この時間に合う 1 曲を 題名つきで。カタログが まだなら 読んでから差し替える
-  const bgmBtn = bgmOn() ? el('button.btn.sm.pm-bgm', { type: 'button', 'aria-label': '作業用 BGM を流す' }) : null;
+  // BGM(F16): この時間に合う1曲を題名つきで。カタログがまだなら読んでから差し替える
+  const bgmBtn = bgmOn() ? el('button.btn.sm.pm-bgm', { type: 'button', 'aria-label': '作業用BGMを流す' }) : null;
   if (bgmBtn) {
-    const fill = () => { const sg = suggestBgm('pomo'); bgmBtn.replaceChildren(NOTE_ICON('pm-note'), el('span.pm-song', sg ? sg.song.t : 'BGM を流す')); bgmBtn.onclick = () => { const s2 = suggestBgm('pomo'); if (s2) { playSuggested(s2.song); fill(); } else playBgm(); }; };
+    const fill = () => { const sg = suggestBgm('pomo'); bgmBtn.replaceChildren(NOTE_ICON('pm-note'), el('span.pm-song', sg ? sg.song.t : 'BGMを流す')); bgmBtn.onclick = () => { const s2 = suggestBgm('pomo'); if (s2) { playSuggested(s2.song); fill(); } else playBgm(); }; };
     fill();
     if (!bgm.catalogNow()) bgm.loadCatalog().then(() => { if (bgmBtn.isConnected) fill(); }).catch(() => {});
   }
@@ -234,9 +234,9 @@ export function pomoCard(act) {
     if (!node.isConnected) { stop(); if (!runNow()) keepAwake(false); return; }
     const ph = paint();
     if (ph.kind === kind) return;
-    kind = ph.kind; // 区切りを越えた: 音と ふるえ。記録には まだ触らない
+    kind = ph.kind; // 区切りを越えた: 音とふるえ。記録にはまだ触らない
     chime(ph.kind);
-    if (ph.kind !== 'done') { toast(ph.kind === 'rest' ? `休憩 ${run.rest} 分` : `${ph.set} / ${ph.sets} セット目`); return; }
+    if (ph.kind !== 'done') { toast(ph.kind === 'rest' ? `休憩${run.rest}分` : `${ph.set} / ${ph.sets}セット目`); return; }
     stop(); keepAwake(false);
     act.rerender(); // カードを「タイマー終了」に
     if (!document.querySelector('.overlay')) finishSheet(run, null, act.rerender);

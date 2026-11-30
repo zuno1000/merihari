@@ -1,9 +1,9 @@
-// merihari ─ kiai.js: 気合(F13・v0.25)。純関数。tests から window.M.kiai で検証する。
+// merihari ─ kiai.js: 気合(F13・v0.25)。純関数。testsからwindow.M.kiaiで検証する。
 // 「やる気を出さないといけないことに、気合を入れて取り組む(取り組んだ)」瞬間の印をワンタップで残す。
 // - 押した瞬間に時刻だけで保存する(押すためにやる気が要らないように)。タグ(カテゴリ)とメモは任意で、あとから足せる。
 // - タイムラインの記録は始めない(v0.25.1: ユーザー指示。気合は記録とは別の「印」)。
 // - 後から「今日はこれだけ気合を入れた」と見返せる(ホームのカード・レポート・日記の材料)。
-// - データは記録と同じ id ごとの LWW・tombstone(sync.merge / pruneTombstones)。
+// - データは記録と同じidごとのLWW・tombstone(sync.merge / pruneTombstones)。
 import { mm } from './time.js';
 
 const alive = (r) => r && !r.deletedAt;
@@ -15,8 +15,8 @@ export function listOf(kiai, date) {
 }
 
 /**
- * 押す。min は実効の日の分(深夜は 24:xx)。同じ分に 2 回押しても 1 回(二重タップ・?kiai の二度開き)。
- * 戻り値 { kiai, rec, dup }
+ * 押す。minは実効の日の分(深夜は24:xx)。同じ分に2回押しても1回(二重タップ・?kiaiの二度開き)。
+ * 戻り値{ kiai, rec, dup }
  */
 export function press(kiai, { date, min, categoryId = null, note = '' }, ctx) {
   const out = { ...(kiai || {}) };
@@ -28,7 +28,7 @@ export function press(kiai, { date, min, categoryId = null, note = '' }, ctx) {
   return { kiai: out, rec, dup: false };
 }
 
-/** タグ(カテゴリ)とメモを直す。無い id・消したものはそのまま */
+/** タグ(カテゴリ)とメモを直す。無いid・消したものはそのまま */
 export function update(kiai, id, { categoryId, note } = {}, ctx) {
   const out = { ...(kiai || {}) };
   const r = out[id];
@@ -48,7 +48,7 @@ export function remove(kiai, id, ctx) {
   return out;
 }
 
-/** 期間の集計: 回数・押した日数・日ごとの回数・1 日の最多・タグごとの回数(タグ無しは 'none') */
+/** 期間の集計: 回数・押した日数・日ごとの回数・1日の最多・タグごとの回数(タグ無しは'none') */
 export function summarize(kiai, from, to) {
   const byDate = {}, byTag = {};
   for (const r of Object.values(kiai || {})) {
@@ -64,7 +64,7 @@ export function summarize(kiai, from, to) {
   return { count, days, byDate, best: best ? { date: best[0], count: best[1] } : null, byTag, tags };
 }
 
-/** 表示用の 1 行: 「9:12 研究・14:03・20:30 英語」(nameOf(categoryId) → 名前か null) */
+/** 表示用の1行: 「9:12研究・14:03・20:30英語」(nameOf(categoryId) → 名前かnull) */
 export function line(list, nameOf) {
   return list.map((r) => { const n = r.categoryId ? nameOf(r.categoryId) : null; return `${r.time.replace(/^0/, '')}${n ? ` ${n}` : ''}`; }).join('・');
 }

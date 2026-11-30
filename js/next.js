@@ -1,7 +1,7 @@
 // merihari ─ next.js: 「次はこれ」(v0.71・F2-9)。すべて純関数。
-// ユーザー要望「ホームを開けば 次に何をやればよいか すぐ分かり、すぐ作業に取り組みたくなる画面に。アシスタントが 次にやることを提案する」。
-// ルールベース(§2-7): candidates が候補を集め(いまの予定 → 時刻の近い期限 → 期限切れ → 24 時間以内が期限 → まだの習慣 → 明日が期限 → やりたいこと → 目標までの作業)、
-// suggest(v0.82・F24-27)が「いま」に合わせて並べ直し、いまだけの ひとこと(hook)を添える。画面は ui-today.js の nextCard。
+// ユーザー要望「ホームを開けば次に何をやればよいかすぐ分かり、すぐ作業に取り組みたくなる画面に。アシスタントが次にやることを提案する」。
+// ルールベース(§2-7): candidatesが候補を集め(いまの予定 → 時刻の近い期限 → 期限切れ → 24時間以内が期限 → まだの習慣 → 明日が期限 → やりたいこと → 目標までの作業)、
+// suggest(v0.82・F24-27)が「いま」に合わせて並べ直し、いまだけのひとこと(hook)を添える。画面はui-today.jsのnextCard。
 import { hm, mm, fmtMinJa, fmtMD, windowFor } from './time.js';
 import { totalsByRole } from './log.js';
 import { dueTasks, deadlineMin, goals, habitStats, chunkOf, planCompare, planBlocksOf, daysBetween, dueWord } from './plan.js';
@@ -20,13 +20,13 @@ export function workCategories(settings) {
 
 /**
  * 次にやることの候補(決まった順)。opts = { date(実効の日), nowMin(実効の分), entries, tasks, settings, planBlocks }
- * 戻り値 [{ kind, taskId|null, categoryId, title, reason, streak?, leftMin?, idleDays? }]。同じタスクは 1 回だけ。記録中かどうかは見ない(呼ぶ側が決める)。
+ * 戻り値[{ kind, taskId|null, categoryId, title, reason, streak?, leftMin?, idleDays? }]。同じタスクは1回だけ。記録中かどうかは見ない(呼ぶ側が決める)。
  * - plan: いまの時間に置いた予定(まだ半分も記録していないもの)
- * - soon: 24 時間以内が期限で 時刻が SOON_MIN 分以内(過ぎたものも)
- * - over / due / day / tmr: 期限切れ・今日が期限・24 時間以内(明日の この時刻までの 時刻つき・v0.82・F5-18)・明日が期限
+ * - soon: 24時間以内が期限で時刻がSOON_MIN分以内(過ぎたものも)
+ * - over / due / day / tmr: 期限切れ・今日が期限・24時間以内(明日のこの時刻までの時刻つき・v0.82・F5-18)・明日が期限
  * - habit: まだの習慣(毎日 → 毎週・続いている日数の多い順)
- * - wish: やりたいこと(長くふれていない順に 2 つまで・v0.82)
- * - goal: 1 日の目標まで残りがあるとき、作業のカテゴリ(★ を先)。候補が 1 つも無ければ work として 1 つ
+ * - wish: やりたいこと(長くふれていない順に2つまで・v0.82)
+ * - goal: 1日の目標まで残りがあるとき、作業のカテゴリ(★ を先)。候補が1つも無ければworkとして1つ
  */
 export function candidates({ date, nowMin, entries = {}, tasks = {}, settings = null, planBlocks = null }) {
   const out = [];
@@ -39,21 +39,21 @@ export function candidates({ date, nowMin, entries = {}, tasks = {}, settings = 
   for (const b of planCompare(planBlocks, entries, date, nowMin).blocks) {
     if (b.status !== 'now') continue;
     const t = b.taskId && tasks[b.taskId] && !tasks[b.taskId].deletedAt ? tasks[b.taskId] : null;
-    push({ kind: 'plan', taskId: t ? t.id : null, categoryId: b.categoryId, title: t ? t.name : (b.note || catName(b.categoryId)), reason: `${b.start}〜${b.end} の予定` });
+    push({ kind: 'plan', taskId: t ? t.id : null, categoryId: b.categoryId, title: t ? t.name : (b.note || catName(b.categoryId)), reason: `${b.start}〜${b.end}の予定` });
   }
   const due = dueTasks(tasks, date, entries, { nowMin });
   const isToday = (t) => t.deadline.slice(0, 10) === date;
-  const abs = (t) => (deadlineMin(t) == null ? null : daysBetween(date, t.deadline.slice(0, 10)) * 1440 + deadlineMin(t)); // 今日の 0:00 からの分(明日なら 1440 超)
+  const abs = (t) => (deadlineMin(t) == null ? null : daysBetween(date, t.deadline.slice(0, 10)) * 1440 + deadlineMin(t)); // 今日の0:00からの分(明日なら1440超)
   const clock = (t) => (deadlineMin(t) != null ? mm(deadlineMin(t)) : '');
   for (const t of due.today) {
     const m = abs(t);
     if (m == null || m - nowMin > SOON_MIN) continue;
-    ofTask(t, 'soon', m > nowMin ? `${clock(t)} まで・あと${fmtMinJa(m - nowMin)}` : `${clock(t)} を過ぎています`);
+    ofTask(t, 'soon', m > nowMin ? `${clock(t)}まで・あと${fmtMinJa(m - nowMin)}` : `${clock(t)}を過ぎています`);
   }
-  for (const t of due.overdue) ofTask(t, 'over', `${fmtMD(t.deadline.slice(0, 10))} が期限でした`);
+  for (const t of due.overdue) ofTask(t, 'over', `${fmtMD(t.deadline.slice(0, 10))}が期限でした`);
   for (const t of due.today) {
-    if (isToday(t)) ofTask(t, 'due', clock(t) ? `今日 ${clock(t)} まで` : '今日が期限');
-    else ofTask(t, 'day', `${dueWord(t, date)} まで・あと${fmtMinJa(abs(t) - nowMin)}`);
+    if (isToday(t)) ofTask(t, 'due', clock(t) ? `今日${clock(t)}まで` : '今日が期限');
+    else ofTask(t, 'day', `${dueWord(t, date)}まで・あと${fmtMinJa(abs(t) - nowMin)}`);
   }
 
   const all = goals(tasks, entries, date, nowMin, { chunk: chunkOf(settings) });
@@ -63,28 +63,28 @@ export function candidates({ date, nowMin, entries = {}, tasks = {}, settings = 
   for (const { g, st } of habits) {
     const span = g.kind === 'weekly' ? '今週' : '今日';
     const left = g.targetMin != null ? Math.max(0, g.targetMin - (g.doneMin || 0)) : null;
-    const parts = [left ? `${span}は あと${fmtMinJa(left)}` : `${span}は まだ`, st && st.streak >= 2 ? `${st.streak}${g.kind === 'weekly' ? '週' : '日'}続いています` : null];
+    const parts = [left ? `${span}はあと${fmtMinJa(left)}` : `${span}はまだ`, st && st.streak >= 2 ? `${st.streak}${g.kind === 'weekly' ? '週' : '日'}続いています` : null];
     push({ kind: 'habit', taskId: g.taskId, categoryId: g.categoryId, title: g.name, reason: parts.filter(Boolean).join('・'), streak: st?.streak || 0, leftMin: left, weekly: g.kind === 'weekly' });
   }
-  for (const t of due.tomorrow) ofTask(t, 'tmr', clock(t) ? `明日 ${clock(t)} まで` : '明日が期限');
+  for (const t of due.tomorrow) ofTask(t, 'tmr', clock(t) ? `明日${clock(t)}まで` : '明日が期限');
 
-  // v0.82: やりたいこと(期限も 目安も 無い)。長くふれていないものから 2 つ。「◯日ぶり・15 分だけ」
+  // v0.82: やりたいこと(期限も目安も無い)。長くふれていないものから2つ。「◯日ぶり・15分だけ」
   const idle = (g) => (g.lastDate ? daysBetween(g.lastDate, date) : 999);
   for (const g of all.filter((x) => x.kind === 'wish' && tasks[x.taskId] && idle(x) >= 1).sort((a, b) => idle(b) - idle(a) || a.name.localeCompare(b.name)).slice(0, 2)) {
-    push({ kind: 'wish', taskId: g.taskId, categoryId: g.categoryId, title: g.name, reason: `${g.lastDate ? `${idle(g)}日ぶり` : 'まだ手つかず'}・15 分だけ`, idleDays: Math.min(idle(g), 60) });
+    push({ kind: 'wish', taskId: g.taskId, categoryId: g.categoryId, title: g.name, reason: `${g.lastDate ? `${idle(g)}日ぶり` : 'まだ手つかず'}・15分だけ`, idleDays: Math.min(idle(g), 60) });
   }
 
   const wc = workCategories(settings);
   const goal = settings?.goals?.workMin > 0 ? settings.goals.workMin : null;
   if (wc.length) {
     const work = totalsByRole(entries, date, nowMin, (e) => entryRole(settings, e)).work || 0;
-    if (goal != null && work < goal) for (const c of wc.slice(0, 3)) push({ kind: 'goal', categoryId: c.id, title: c.name, reason: `目標まで あと${fmtMinJa(goal - work)}` });
-    else if (!out.length) push({ kind: 'work', categoryId: wc[0].id, title: wc[0].name, reason: goal != null ? '今日の目標は届いています' : 'まず 1 つ、少しだけ' });
+    if (goal != null && work < goal) for (const c of wc.slice(0, 3)) push({ kind: 'goal', categoryId: c.id, title: c.name, reason: `目標まであと${fmtMinJa(goal - work)}` });
+    else if (!out.length) push({ kind: 'work', categoryId: wc[0].id, title: wc[0].name, reason: goal != null ? '今日の目標は届いています' : 'まず1つ、少しだけ' });
   }
   return out;
 }
 
-/** 今日の作業の進み { workMin, targetMin(目標。無ければ fallback), goal:bool, rate(0〜1) }。純関数 */
+/** 今日の作業の進み{ workMin, targetMin(目標。無ければfallback), goal:bool, rate(0〜1) }。純関数 */
 export function progress({ date, nowMin, entries = {}, settings = null, fallback = 240 }) {
   const workMin = totalsByRole(entries, date, nowMin, (e) => entryRole(settings, e)).work || 0;
   const goal = settings?.goals?.workMin > 0;
@@ -92,15 +92,15 @@ export function progress({ date, nowMin, entries = {}, settings = null, fallback
   return { workMin, targetMin, goal, rate: Math.max(0, Math.min(1, workMin / Math.max(1, targetMin))) };
 }
 
-// ---- v0.82・F24-27: 「いま」に合わせた提案(実機 FB「次はこれ が いつ開いても同じで、やらない限り替わらない。いま するべきこととして出る 特別感がほしい。
-//      タスク・やりたいこと・習慣の数に左右されずに」)。候補が少なくても変わるもの = 時刻・いつもの時間帯・次の予定までの空き・進みの節目・ごほうびまでの残り を使う ----
+// ---- v0.82・F24-27: 「いま」に合わせた提案(実機FB「次はこれがいつ開いても同じで、やらない限り替わらない。いまするべきこととして出る特別感がほしい。
+//      タスク・やりたいこと・習慣の数に左右されずに」)。候補が少なくても変わるもの = 時刻・いつもの時間帯・次の予定までの空き・進みの節目・ごほうびまでの残りを使う ----
 
-/** 候補の鍵(同じ作業か を見る): t:<タスク> / c:<カテゴリ> */
+/** 候補の鍵(同じ作業かを見る): t:<タスク> / c:<カテゴリ> */
 export const keyOf = (c) => (c.taskId ? `t:${c.taskId}` : `c:${c.categoryId}`);
-/** 並べ直しても いちばん上に置くもの(いまの予定・もうすぐ期限)。下げない・放置しても そのまま */
+/** 並べ直してもいちばん上に置くもの(いまの予定・もうすぐ期限)。下げない・放置してもそのまま */
 export const URGENT = Object.freeze(['plan', 'soon']);
 const BASE = Object.freeze({ plan: 100, soon: 90, over: 74, due: 70, day: 68, habit: 50, tmr: 40, goal: 30, wish: 26, work: 20, pick: 0 });
-/** 決まった乱数(同じ日・同じ時間帯・同じ候補なら 同じ値)0〜n-1 */
+/** 決まった乱数(同じ日・同じ時間帯・同じ候補なら同じ値)0〜n-1 */
 export function pickIndex(seed, n) {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -108,8 +108,8 @@ export function pickIndex(seed, n) {
 }
 
 /**
- * いつもの時間帯: 前の日までの days 日で、いまの時刻の前後 span 分に 作業を 10 分以上していた日数と分。カテゴリごと・タスクごと。
- * 戻り値 { cat:{ id:{ days, min } }, task:{ id:{ days, min } } }。純関数
+ * いつもの時間帯: 前の日までのdays日で、いまの時刻の前後span分に作業を10分以上していた日数と分。カテゴリごと・タスクごと。
+ * 戻り値{ cat:{ id:{ days, min } }, task:{ id:{ days, min } } }。純関数
  */
 export function rhythm(entries, settings, date, nowMin, days = 14, span = 60) {
   const cat = {}, task = {};
@@ -125,7 +125,7 @@ export function rhythm(entries, settings, date, nowMin, days = 14, span = 60) {
   return { cat: fin(cat), task: fin(task) };
 }
 
-/** いまから 次の区切りまでの空き: 次の予定の始まり(what:'plan')か、作業時間帯の終わり(what:'end')。無ければ null。純関数 */
+/** いまから次の区切りまでの空き: 次の予定の始まり(what:'plan')か、作業時間帯の終わり(what:'end')。無ければnull。純関数 */
 export function freeUntil(planBlocks, date, nowMin, settings) {
   const up = planBlocksOf(planBlocks, date).find((b) => b.s > nowMin);
   if (up) return { min: up.s - nowMin, at: up.s, what: 'plan' };
@@ -133,10 +133,10 @@ export function freeUntil(planBlocks, date, nowMin, settings) {
   return W && nowMin >= W.start && nowMin < W.end ? { min: W.end - nowMin, at: W.end, what: 'end' } : null;
 }
 
-/** 作業の進みの 次の節目(目標の 4 分の 1 / 半分 / 4 分の 3 / 達成)まで: { left, word }。届いていれば null。純関数 */
+/** 作業の進みの次の節目(目標の4分の1 / 半分 / 4分の3 / 達成)まで: { left, word }。届いていればnull。純関数 */
 export function milestone(workMin, targetMin) {
   if (!(targetMin > 0)) return null;
-  for (const [r, word] of [[0.25, '目標の 4 分の 1'], [0.5, '目標の半分'], [0.75, '目標の 4 分の 3'], [1, '今日の目標']]) {
+  for (const [r, word] of [[0.25, '目標の4分の1'], [0.5, '目標の半分'], [0.75, '目標の4分の3'], [1, '今日の目標']]) {
     const at = Math.round(targetMin * r);
     if (workMin < at) return { left: at - workMin, word };
   }
@@ -144,13 +144,13 @@ export function milestone(workMin, targetMin) {
 }
 
 /**
- * いまの提案。candidates を「いま」に合わせて並べ直し、それぞれに いまだけの ひとこと(hook)を添える。
- * opts = candidates の opts + { skips:{ 鍵: 回数 }(今日 出したのに 選ばれなかった回数), rewards:[{ need(あと何分の作業), text('小説の続きが届きます' など) }] }
- * 点: 札ごとの土台 + いつもの時間帯(その時刻に よくやっている)+ 夜に 続いている習慣 + 次の予定までに収まる習慣 + 長くふれていない やりたいこと(目標に届いたあとは さらに)
- *     + さっきの続き − 長く続けたばかりのカテゴリ − 選ばれなかった回数 + 2 時間ごとに変わる 小さな揺れ。いまの予定・もうすぐ期限(URGENT)は 並べ直さず 先頭のまま。
- * hook: その候補について いま言えること(ごほうびまで あと数分・節目まで あと数分・この時間は いつも・次の予定まで・続けば ◯日目・さっきの続き・いまから HH:MM まで)から、
- *       20 分ごとに 1 つを選ぶ(同じ 20 分の中では 同じ)。
- * 戻り値 [{ ...候補, score, hook, hooks, hint }]。純関数(v0.90: 画面は hook を出さない。hint を アシスタントが ホームの吹き出しで言う)
+ * いまの提案。candidatesを「いま」に合わせて並べ直し、それぞれにいまだけのひとこと(hook)を添える。
+ * opts = candidatesのopts + { skips:{鍵: 回数}(今日出したのに選ばれなかった回数), rewards:[{ need(あと何分の作業), text('小説の続きが届きます'など) }] }
+ * 点: 札ごとの土台 + いつもの時間帯(その時刻によくやっている)+ 夜に続いている習慣 + 次の予定までに収まる習慣 + 長くふれていないやりたいこと(目標に届いたあとはさらに)
+ *     + さっきの続き − 長く続けたばかりのカテゴリ − 選ばれなかった回数 + 2時間ごとに変わる小さな揺れ。いまの予定・もうすぐ期限(URGENT)は並べ直さず先頭のまま。
+ * hook: その候補についていま言えること(ごほうびまであと数分・節目まであと数分・この時間はいつも・次の予定まで・続けば◯日目・さっきの続き・いまからHH:MMまで)から、
+ *       20分ごとに1つを選ぶ(同じ20分の中では同じ)。
+ * 戻り値[{ ...候補, score, hook, hooks, hint }]。純関数(v0.90: 画面はhookを出さない。hintをアシスタントがホームの吹き出しで言う)
  */
 export function suggest(opts) {
   const { date, nowMin, entries = {}, settings = null, planBlocks = null, skips = {}, rewards = [] } = opts;
@@ -188,18 +188,18 @@ export function suggest(opts) {
       score += pickIndex(`${date}:${slot2h}:${key}`, 9);
     }
     const hooks = [
-      reward ?`あと ${reward.need} 分の作業で ${reward.text}` : null,
-      ms && ms.left <= 30 ? `あと ${fmtMinJa(ms.left)}で ${ms.word}です` : null,
-      usual ? `この時間は ここ 2 週間で ${usual.days} 日、${c.taskId ? 'これ' : c.title}をしています` : null,
-      fits ? `次の予定(${mm(free.at)})までに ちょうど収まります` : free && free.what === 'plan' && free.min <= 120 ? `次の予定(${mm(free.at)})まで ${fmtMinJa(free.min)}あります` : null,
-      free && free.what === 'end' && free.min <= 120 ? `今日の作業時間は あと${fmtMinJa(free.min)}です` : null,
-      c.kind === 'habit' && c.streak >= 2 ? `今日やれば ${c.streak + 1}${c.weekly ? '週' : '日'}目です` : null,
-      cont ? 'さっきの続きから 入れます' : null,
-      pg.workMin === 0 ? '今日の最初の 1 つです。5 分だけでも 進みます' : null,
+      reward ?`あと${reward.need}分の作業で${reward.text}` : null,
+      ms && ms.left <= 30 ? `あと${fmtMinJa(ms.left)}で${ms.word}です` : null,
+      usual ? `この時間はここ2週間で${usual.days}日、${c.taskId ? 'これ' : c.title}をしています` : null,
+      fits ? `次の予定(${mm(free.at)})までにちょうど収まります` : free && free.what === 'plan' && free.min <= 120 ? `次の予定(${mm(free.at)})まで${fmtMinJa(free.min)}あります` : null,
+      free && free.what === 'end' && free.min <= 120 ? `今日の作業時間はあと${fmtMinJa(free.min)}です` : null,
+      c.kind === 'habit' && c.streak >= 2 ? `今日やれば${c.streak + 1}${c.weekly ? '週' : '日'}目です` : null,
+      cont ? 'さっきの続きから入れます' : null,
+      pg.workMin === 0 ? '今日の最初の1つです。5分だけでも進みます' : null,
     ].filter(Boolean);
     const span = Math.max(5, Math.min(25, free ? free.min : 25));
-    hooks.push(`いまから ${mm((nowMin + span) % 1440)} まで、${span} 分だけ`); // いつでも言える(時刻が入るので 開くたびに違う)
-    // v0.90(実機 FB「次はこれ の 青い文は 無くす。このようなコメントは アシスタントに集約」): カードには もう出さない。hint = アシスタントが 言う分(ごほうびまでの残りは 小説 / 図録の台詞が 別にあるので 除く)
+    hooks.push(`いまから${mm((nowMin + span) % 1440)}まで、${span}分だけ`); // いつでも言える(時刻が入るので開くたびに違う)
+    // v0.90(実機FB「次はこれの青い文は無くす。このようなコメントはアシスタントに集約」): カードにはもう出さない。hint = アシスタントが言う分(ごほうびまでの残りは小説 / 図録の台詞が別にあるので除く)
     const tips = reward ? hooks.slice(1) : hooks;
     return { ...c, score, i, hooks, hook: hooks[pickIndex(`${date}:${slot20}:${key}`, hooks.length)], hint: tips[pickIndex(`${date}:${slot20}:${key}`, tips.length)] };
   });
@@ -208,7 +208,7 @@ export function suggest(opts) {
   return out;
 }
 
-/** 名前の頭の1字(記号と空白はとばす)。時間の帯のボスの印に使う。純関数(v0.107。同じ版の「はじめる」の丸いボタン quickStarts は v0.108 で廃止) */
+/** 名前の頭の1字(記号と空白はとばす)。時間の帯のボスの印に使う。純関数(v0.107。同じ版の「はじめる」の丸いボタンquickStartsはv0.108で廃止) */
 export function glyphOf(title) {
   const cs = Array.from(String(title || '').replace(/^[\s\p{P}\p{S}]+/u, ''));
   return cs.length ? cs[0] : '・';

@@ -1,56 +1,56 @@
-// merihari ─ rpg.js: ステータス(v0.98・F30・試作・任意・FEATURES.RPG で隔離。v0.99 で 成長を アビリティの形に)。すべて純関数。何も import しない。
-// ユーザー要望(2026-11-24・試作): 「RPG のように、今日の行動や タスクの進みから 自分の能力(スキル)を レベルアップ。研究や バイトを がんばると
-// HP(体の体力)や MP(心の耐える力)が 減り、睡眠で HP と MP、ゲームで MP が 回復。自分のアバターを 育てる形でも、今週の習慣を 象徴するキャラを 自動で 作る形でも。
-// ただし 既存の設計や UI は 崩さず、サブ機能の 1 つとして」。
-// 方針: **何も 保存しない**(レベルも HP / MP も 称号も、記録・タスクから そのつど 計算する)。だから 同期の形は 変わらず、式を 直せば 過去の分も そろって 変わる。
-//   記録を 足す操作は 増やさない(いつもの記録が そのまま 伸びに なる)。数字と 名前だけを 出し、はげましや 注意の文は 書かない。
-// 成長(v0.99・ユーザー要望「スキルを カテゴリそのままに するのではなく、RPG の アビリティ風に。Habitica や Life RPG を 参考に」+ 示された ゲームの設定):
-//   基本アビリティ 5 つ(力・耐久・器用・敏捷・魔力)が 行動で 伸び、値は 0〜999 を I〜S の 10 段(100 ごと)で 書く(1000〜 は SS・1100〜 は SSS)。
-//   Lv は「どれかが D(500)以上」+「その日に 偉業(作業 6 時間 か タスク 5 件)」で 1 つ 上がり、アビリティは 0 に 戻る(その Lv で いちばん 伸びたものが 発展アビリティに 残る)。
-//   上がるのは 次の日の 更新(日が 変わったとき)。スキルは 記録の 積み重ねで 身につき、そのあとも I〜S と 育つ(SKILLS・v0.100)。今週の試練(TRIALS から 週替わりで 3 つ・v0.100)を 果たした日も 偉業。どれも 保存せず、記録を 日付の順に たどって 出す。
-// HP / MP(0〜100): 直近 7 日の記録を 時間の順に たどって 出す。1 時間あたりの 増減は RATES(記録の 種類ごと)。
+// merihari ─ rpg.js: ステータス(v0.98・F30・試作・任意・FEATURES.RPGで隔離。v0.99で成長をアビリティの形に)。すべて純関数。何もimportしない。
+// ユーザー要望(2026-11-24・試作): 「RPGのように、今日の行動やタスクの進みから自分の能力(スキル)をレベルアップ。研究やバイトをがんばると
+// HP(体の体力)やMP(心の耐える力)が減り、睡眠でHPとMP、ゲームでMPが回復。自分のアバターを育てる形でも、今週の習慣を象徴するキャラを自動で作る形でも。
+// ただし既存の設計やUIは崩さず、サブ機能の1つとして」。
+// 方針: **何も保存しない**(レベルもHP / MPも称号も、記録・タスクからそのつど計算する)。だから同期の形は変わらず、式を直せば過去の分もそろって変わる。
+//   記録を足す操作は増やさない(いつもの記録がそのまま伸びになる)。数字と名前だけを出し、はげましや注意の文は書かない。
+// 成長(v0.99・ユーザー要望「スキルをカテゴリそのままにするのではなく、RPGのアビリティ風に。HabiticaやLife RPGを参考に」+ 示されたゲームの設定):
+//   基本アビリティ5つ(力・耐久・器用・敏捷・魔力)が行動で伸び、値は0〜999をI〜Sの10段(100ごと)で書く(1000〜はSS・1100〜はSSS)。
+//   Lvは「どれかがD(500)以上」+「その日に偉業(作業6時間かタスク5件)」で1つ上がり、アビリティは0に戻る(そのLvでいちばん伸びたものが発展アビリティに残る)。
+//   上がるのは次の日の更新(日が変わったとき)。スキルは記録の積み重ねで身につき、そのあともI〜Sと育つ(SKILLS・v0.100)。今週の試練(TRIALSから週替わりで3つ・v0.100)を果たした日も偉業。どれも保存せず、記録を日付の順にたどって出す。
+// HP / MP(0〜100): 直近7日の記録を時間の順にたどって出す。1時間あたりの増減はRATES(記録の種類ごと)。
 export const ABILITIES = Object.freeze([{ key: 'str', name: '力' }, { key: 'end', name: '耐久' }, { key: 'dex', name: '器用' }, { key: 'agi', name: '敏捷' }, { key: 'mag', name: '魔力' }]);
-/** 何で 伸びるか(シートの 行の下に 出す) */
+/** 何で伸びるか(シートの行の下に出す) */
 export const ABILITY_HINT = Object.freeze({ str: '体の作業・運動', end: '睡眠・習慣', dex: 'タスクの完了・趣味', agi: '期限までの完了・午前の作業', mag: '頭の作業' });
 export const RANKS = 'IHGFEDCBAS';
-export const RANK_UP = 500;                    // D: ここに 届くと Lv が 上がる 資格
-export const FEAT_WORK = 360, FEAT_TASKS = 5;   // 偉業: 1 日に 作業 6 時間 か タスク 5 件(v0.100: 今週の試練を 果たした日も 偉業)
-/** 伸び方: 記録 30 分で 1(運動は 15 分で 1)・睡眠 1 時間で 1(1 日 8 時間まで)・習慣の印 2・タスクの完了 4(器用)・期限までの完了 4(敏捷) */
+export const RANK_UP = 500;                    // D: ここに届くとLvが上がる資格
+export const FEAT_WORK = 360, FEAT_TASKS = 5;   // 偉業: 1日に作業6時間かタスク5件(v0.100: 今週の試練を果たした日も偉業)
+/** 伸び方: 記録30分で1(運動は15分で1)・睡眠1時間で1(1日8時間まで)・習慣の印2・タスクの完了4(器用)・期限までの完了4(敏捷) */
 export const GAIN = Object.freeze({ min: 30, sportMin: 15, sleepMin: 60, sleepCap: 480, habit: 2, task: 4, onTime: 4 });
-/** 発展アビリティ(その Lv で いちばん 伸びた 基本アビリティから) */
+/** 発展アビリティ(そのLvでいちばん伸びた基本アビリティから) */
 export const DEV = Object.freeze({ str: '剛体', end: '不屈', dex: '多芸', agi: '先手', mag: '探究' });
 /**
- * スキル(記録の 積み重ねで 身につく): have が need に 届くと 発現(ランク I)。
- * v0.100(ユーザー判断「次第に すべて 満たして 新鮮さが なくなりそう → ランクを 付ける」): そのあとも need × SKILL_MULT ごとに H・G … S と 育つ(基本アビリティと 同じ 文字)
+ * スキル(記録の積み重ねで身につく): haveがneedに届くと発現(ランクI)。
+ * v0.100(ユーザー判断「次第にすべて満たして新鮮さがなくなりそう → ランクを付ける」): そのあともneed × SKILL_MULTごとにH・G…Sと育つ(基本アビリティと同じ文字)
  */
 export const SKILL_MULT = Object.freeze([1, 2, 3, 5, 7, 10, 14, 20, 30, 50]);
 export const SKILLS = Object.freeze([
-  { id: 'dawn', name: '夜明けの一番手', desc: '朝 9 時より前に 作業を 始めた日', need: 10, unit: '日' },
-  { id: 'moon', name: '月下の集中', desc: '22 時からの 作業', need: 20, unit: '時間' },
-  { id: 'chain', name: '連日踏破', desc: '続けて 作業を 記録した日数(最長)', need: 7, unit: '日' },
-  { id: 'long', name: '長詠唱', desc: '1 回 2 時間以上の 作業の記録', need: 10, unit: '回' },
-  { id: 'promise', name: '先約履行', desc: '期限までに 済ませた タスク', need: 30, unit: '件' },
-  { id: 'sleep', name: '安眠の加護', desc: '7 時間以上 寝た日', need: 20, unit: '日' },
+  { id: 'dawn', name: '夜明けの一番手', desc: '朝9時より前に作業を始めた日', need: 10, unit: '日' },
+  { id: 'moon', name: '月下の集中', desc: '22時からの作業', need: 20, unit: '時間' },
+  { id: 'chain', name: '連日踏破', desc: '続けて作業を記録した日数(最長)', need: 7, unit: '日' },
+  { id: 'long', name: '長詠唱', desc: '1回2時間以上の作業の記録', need: 10, unit: '回' },
+  { id: 'promise', name: '先約履行', desc: '期限までに済ませたタスク', need: 30, unit: '件' },
+  { id: 'sleep', name: '安眠の加護', desc: '7時間以上寝た日', need: 20, unit: '日' },
   { id: 'habit', name: '型の継承', desc: '習慣の印', need: 50, unit: 'つ' },
-  { id: 'dual', name: '二刀流', desc: '2 番目に 長い カテゴリの 時間', need: 20, unit: '時間' },
-  { id: 'trial', name: '試練踏破', desc: '果たした 今週の試練', need: 3, unit: 'つ' },
+  { id: 'dual', name: '二刀流', desc: '2番目に長いカテゴリの時間', need: 20, unit: '時間' },
+  { id: 'trial', name: '試練踏破', desc: '果たした今週の試練', need: 3, unit: 'つ' },
 ]);
-/** スキルのランク(純関数): { rank(まだなら null), prev(いまの段の 始まり), next(次の段。S なら null) } */
+/** スキルのランク(純関数): { rank(まだならnull), prev(いまの段の始まり), next(次の段。Sならnull) } */
 export function skillRank(have, need) {
   const h = Number.isFinite(have) ? have : 0, n = SKILL_MULT.filter((m) => h >= need * m).length;
   return { rank: n ? RANKS[n - 1] : null, prev: n ? need * SKILL_MULT[n - 1] : 0, next: n < SKILL_MULT.length ? need * SKILL_MULT[n] : null };
 }
 
 /**
- * 魔法(v0.102・ユーザー要望「魔法の枠を 入れてほしい」): 枠は 3 つ。いちばん 時間を かけてきた カテゴリ(作業・趣味・運動)が、合わせて MAGIC_NEED 時間に 届くと 魔法として 発現する。
- * 名前は「カテゴリの名前・型」(型は 記録の種類から: MAGIC_FORM。自前の名前)。ランクは スキルと 同じ 上がり方(need × SKILL_MULT)。保存しない(時間の 多い順に 枠へ 入るので、入れ替わることも ある)。
+ * 魔法(v0.102・ユーザー要望「魔法の枠を入れてほしい」): 枠は3つ。いちばん時間をかけてきたカテゴリ(作業・趣味・運動)が、合わせてMAGIC_NEED時間に届くと魔法として発現する。
+ * 名前は「カテゴリの名前・型」(型は記録の種類から: MAGIC_FORM。自前の名前)。ランクはスキルと同じ上がり方(need × SKILL_MULT)。保存しない(時間の多い順に枠へ入るので、入れ替わることもある)。
  */
 export const MAGIC_SLOTS = 3, MAGIC_NEED = 20;
 export const MAGIC_FORM = Object.freeze({ mind: '探究の灯', body: '剛力の型', sport: '疾風の歩', play: '遊心の調べ' });
 export const magicName = (catName, cls) => `${String(catName || '').trim() || '無銘'}・${MAGIC_FORM[cls] || MAGIC_FORM.mind}`;
 /**
- * 魔法の枠(純関数): cats = [{ id, min, cls, today }](時間の 多い順)。
- * 戻り値 { slots:[{ id, cls, hours, today(今日の分), rank, prev, next }](発現したもの・3 つまで), cand:{ id, cls, hours, need } | null(次に 発現しそうな カテゴリ), empty(空きの枠の数) }
+ * 魔法の枠(純関数): cats = [{ id, min, cls, today }](時間の多い順)。
+ * 戻り値{ slots:[{ id, cls, hours, today(今日の分), rank, prev, next }](発現したもの・3つまで), cand:{ id, cls, hours, need } | null(次に発現しそうなカテゴリ), empty(空きの枠の数) }
  */
 export function magic(cats, slots = MAGIC_SLOTS, need = MAGIC_NEED) {
   const list = (Array.isArray(cats) ? cats : []).filter((c) => c && c.min > 0).sort((a, b) => b.min - a.min);
@@ -59,9 +59,9 @@ export function magic(cats, slots = MAGIC_SLOTS, need = MAGIC_NEED) {
   return { slots: got, cand: c ? { id: c.id, cls: c.cls || 'mind', hours: Math.floor(c.min / 60), need } : null, empty: slots - got.length };
 }
 
-/** 1 週間ぶんの 集計(月曜はじまり)。addWeek で 1 日ずつ 足す */
+/** 1週間ぶんの集計(月曜はじまり)。addWeekで1日ずつ足す */
 export const newWeek = () => ({ mind: 0, body: 0, sport: 0, play: 0, sleep: 0, rest: 0, work: 0, morning: 0, night: 0, long: 0, done: 0, onTime: 0, checks: 0, workDays: 0, earlyDays: 0, sleepDays: 0, solidDays: 0, stepDays: 0, calmDays: 0, tidyDays: 0, maxWork: 0, streak: 0, run: 0, prev: null, cats: {} });
-/** その日の集計 o(growth の中の 1 日ぶん)を 週に 足す。d = 日の通し番号 */
+/** その日の集計o(growthの中の1日ぶん)を週に足す。d = 日の通し番号 */
 export function addWeek(w, o, d = 0) {
   for (const k of ['mind', 'body', 'sport', 'play', 'sleep', 'rest', 'work', 'morning', 'night', 'long', 'done', 'onTime', 'checks']) w[k] += o[k] || 0;
   if (o.work > 0) { w.workDays++; w.run = w.prev != null && d - w.prev === 1 ? w.run + 1 : 1; w.prev = d; w.streak = Math.max(w.streak, w.run); }
@@ -77,39 +77,39 @@ export function addWeek(w, o, d = 0) {
 }
 const catsOver = (w, min) => Object.values(w.cats).filter((m) => m >= min).length;
 /**
- * 今週の試練の 一覧(v0.100・ユーザー要望「週替わりの 課題。種類は 多い方が 楽しい」): 毎週 この中から 3 つ(pickTrials)。その週(月〜日)の記録だけで 見る。
- * val(週の集計)が need に 届くと 果たした扱い。hour = 時間で 数えるもの(小数 1 けたで 出す)
+ * 今週の試練の一覧(v0.100・ユーザー要望「週替わりの課題。種類は多い方が楽しい」): 毎週この中から3つ(pickTrials)。その週(月〜日)の記録だけで見る。
+ * val(週の集計)がneedに届くと果たした扱い。hour = 時間で数えるもの(小数1けたで出す)
  */
 export const TRIALS = Object.freeze([
-  { id: 'morning', name: '朝駆け', desc: '12 時より前に 始めた 作業', need: 5, unit: '時間', hour: true, val: (w) => w.morning / 60 },
-  { id: 'night', name: '夜警', desc: '22 時からの 作業', need: 3, unit: '時間', hour: true, val: (w) => w.night / 60 },
-  { id: 'attend', name: '皆勤', desc: '作業を 記録した日', need: 6, unit: '日', val: (w) => w.workDays },
-  { id: 'chant', name: '大詠唱', desc: '2 時間以上の 作業の記録', need: 4, unit: '回', val: (w) => w.long },
+  { id: 'morning', name: '朝駆け', desc: '12時より前に始めた作業', need: 5, unit: '時間', hour: true, val: (w) => w.morning / 60 },
+  { id: 'night', name: '夜警', desc: '22時からの作業', need: 3, unit: '時間', hour: true, val: (w) => w.night / 60 },
+  { id: 'attend', name: '皆勤', desc: '作業を記録した日', need: 6, unit: '日', val: (w) => w.workDays },
+  { id: 'chant', name: '大詠唱', desc: '2時間以上の作業の記録', need: 4, unit: '回', val: (w) => w.long },
   { id: 'hunt', name: '討伐', desc: 'タスクの完了', need: 8, unit: '件', val: (w) => w.done },
-  { id: 'first', name: '先手必勝', desc: '期限までに 済ませた タスク', need: 5, unit: '件', val: (w) => w.onTime },
+  { id: 'first', name: '先手必勝', desc: '期限までに済ませたタスク', need: 5, unit: '件', val: (w) => w.onTime },
   { id: 'kata', name: '型稽古', desc: '習慣の印', need: 5, unit: 'つ', val: (w) => w.checks },
-  { id: 'rest7', name: '快眠', desc: '7 時間以上 寝た日', need: 5, unit: '日', val: (w) => w.sleepDays },
+  { id: 'rest7', name: '快眠', desc: '7時間以上寝た日', need: 5, unit: '日', val: (w) => w.sleepDays },
   { id: 'explore', name: '知の探索', desc: '頭の作業', need: 20, unit: '時間', hour: true, val: (w) => w.mind / 60 },
-  { id: 'forge', name: '鍛錬', desc: '体の作業と 運動', need: 4, unit: '時間', hour: true, val: (w) => (w.body + w.sport) / 60 },
+  { id: 'forge', name: '鍛錬', desc: '体の作業と運動', need: 4, unit: '時間', hour: true, val: (w) => (w.body + w.sport) / 60 },
   { id: 'leisure', name: '余暇の達人', desc: '趣味', need: 3, unit: '時間', hour: true, val: (w) => w.play / 60 },
-  { id: 'vanguard', name: '一番手', desc: '朝 9 時より前に 作業を 始めた日', need: 3, unit: '日', val: (w) => w.earlyDays },
-  { id: 'solid', name: '堅陣', desc: '作業が 3 時間以上の日', need: 5, unit: '日', val: (w) => w.solidDays },
-  { id: 'march', name: '大遠征', desc: '作業の 合計', need: 30, unit: '時間', hour: true, val: (w) => w.work / 60 },
-  { id: 'many', name: '多芸多才', desc: '作業や 趣味を 記録した カテゴリ', need: 4, unit: 'つ', val: (w) => catsOver(w, 1) },
-  { id: 'pierce', name: '一点突破', desc: '1 日の 作業の 最長', need: 8, unit: '時間', hour: true, val: (w) => w.maxWork / 60 },
-  { id: 'heal', name: '養生', desc: '睡眠の 合計', need: 45, unit: '時間', hour: true, val: (w) => w.sleep / 60 },
+  { id: 'vanguard', name: '一番手', desc: '朝9時より前に作業を始めた日', need: 3, unit: '日', val: (w) => w.earlyDays },
+  { id: 'solid', name: '堅陣', desc: '作業が3時間以上の日', need: 5, unit: '日', val: (w) => w.solidDays },
+  { id: 'march', name: '大遠征', desc: '作業の合計', need: 30, unit: '時間', hour: true, val: (w) => w.work / 60 },
+  { id: 'many', name: '多芸多才', desc: '作業や趣味を記録したカテゴリ', need: 4, unit: 'つ', val: (w) => catsOver(w, 1) },
+  { id: 'pierce', name: '一点突破', desc: '1日の作業の最長', need: 8, unit: '時間', hour: true, val: (w) => w.maxWork / 60 },
+  { id: 'heal', name: '養生', desc: '睡眠の合計', need: 45, unit: '時間', hour: true, val: (w) => w.sleep / 60 },
   { id: 'breath', name: '息抜き', desc: '休憩の記録', need: 2, unit: '時間', hour: true, val: (w) => w.rest / 60 },
-  { id: 'calm', name: '節制', desc: 'ダラダラが 1 時間以内の日(記録の ある日)', need: 5, unit: '日', val: (w) => w.calmDays },
-  { id: 'both', name: '文武両道', desc: '頭の作業 10 時間と 体の作業・運動 2 時間', need: 100, unit: '%', val: (w) => Math.min(100, w.mind / 6, (w.body + w.sport) / 1.2) },
-  { id: 'tidy', name: '片づけ', desc: 'タスクを 3 件 済ませた日', need: 2, unit: '日', val: (w) => w.tidyDays },
-  { id: 'combo', name: '連撃', desc: '続けて 作業を 記録した日数', need: 5, unit: '日', val: (w) => w.streak },
-  { id: 'twin', name: '二兎', desc: '3 時間を こえた カテゴリ', need: 2, unit: 'つ', val: (w) => catsOver(w, 180) },
-  { id: 'step', name: '小さな一歩', desc: '作業が 30 分以上の日', need: 7, unit: '日', val: (w) => w.stepDays },
+  { id: 'calm', name: '節制', desc: 'ダラダラが1時間以内の日(記録のある日)', need: 5, unit: '日', val: (w) => w.calmDays },
+  { id: 'both', name: '文武両道', desc: '頭の作業10時間と体の作業・運動2時間', need: 100, unit: '%', val: (w) => Math.min(100, w.mind / 6, (w.body + w.sport) / 1.2) },
+  { id: 'tidy', name: '片づけ', desc: 'タスクを3件済ませた日', need: 2, unit: '日', val: (w) => w.tidyDays },
+  { id: 'combo', name: '連撃', desc: '続けて作業を記録した日数', need: 5, unit: '日', val: (w) => w.streak },
+  { id: 'twin', name: '二兎', desc: '3時間をこえたカテゴリ', need: 2, unit: 'つ', val: (w) => catsOver(w, 180) },
+  { id: 'step', name: '小さな一歩', desc: '作業が30分以上の日', need: 7, unit: '日', val: (w) => w.stepDays },
 ]);
 export const TRIALS_PER_WEEK = 3;
-/** その日を含む週の 月曜(日の通し番号)。1970-01-01 は 木曜 */
+/** その日を含む週の月曜(日の通し番号)。1970-01-01は木曜 */
 export const monOf = (d) => d - ((((d + 4) % 7) + 6) % 7);
-/** その週の試練 3 つ(純関数): 月曜の通し番号を 種に、いつも 同じ 3 つを えらぶ(端末が ちがっても 同じ) */
+/** その週の試練3つ(純関数): 月曜の通し番号を種に、いつも同じ3つをえらぶ(端末がちがっても同じ) */
 export function pickTrials(mon, n = TRIALS_PER_WEEK) {
   let x = (Math.imul((mon | 0) ^ 0x9e3779b9, 2654435761) >>> 0) || 1;
   const rnd = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
@@ -117,25 +117,25 @@ export function pickTrials(mon, n = TRIALS_PER_WEEK) {
   while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
   return out;
 }
-/** 試練の いまの進み(純関数): { id, name, desc, need, unit, have(出す数), got } */
+/** 試練のいまの進み(純関数): { id, name, desc, need, unit, have(出す数), got } */
 export function trialState(tr, w) {
   const v = tr.val(w), got = v >= tr.need;
   return { id: tr.id, name: tr.name, desc: tr.desc, need: tr.need, unit: tr.unit, have: got ? tr.need : tr.hour ? Math.floor(v * 10) / 10 : Math.floor(v), rate: Math.max(0, Math.min(1, v / tr.need)), got };
 }
 export const VITAL_DAYS = 7, VITAL_START = 70, LONG_GAP = 180;
-/** 記録の種類ごとの 1 時間あたりの増減 [HP, MP]。none = 起きていて 記録の無い時間・blank = 記録の無い 3 時間以上(寝ていたか 休んでいたと みなして 少し 回復) */
+/** 記録の種類ごとの1時間あたりの増減[HP, MP]。none = 起きていて記録の無い時間・blank = 記録の無い3時間以上(寝ていたか休んでいたとみなして少し回復) */
 // v0.108(実機FB「HPやMPが100で停滞しがち。睡眠が5時間なら回復しきらないはず・決まった作業を8時間やれば大抵MPは0」): 動きを大きくした。
-//   目安: 7時間半 眠ると HP +75・MP +82(1日ぶんを取り戻す)。5時間だと HP +50・MP +55 で、戻りきらない。頭の作業8時間で MP −88。起きている間は 何をしていても HPが減る(17時間で −50〜−70)
+//   目安: 7時間半眠るとHP +75・MP +82(1日ぶんを取り戻す)。5時間だとHP +50・MP +55で、戻りきらない。頭の作業8時間でMP −88。起きている間は何をしていてもHPが減る(17時間で −50〜−70)
 export const RATES = Object.freeze({
-  mind: [-4.5, -11],  // 頭を使う作業(研究・授業・英語 など)
-  body: [-9, -5],     // 体を使う作業(バイト・家事 など)
+  mind: [-4.5, -11],  // 頭を使う作業(研究・授業・英語など)
+  body: [-9, -5],     // 体を使う作業(バイト・家事など)
   sleep: [10, 11],
   rest: [2, 6],
   play: [-2, 8],      // 趣味・ゲーム
   sport: [-10, 6],    // 運動
   drift: [-3, 1],     // ダラダラ
   move: [-5, -2],     // 移動
-  life: [-3, 0],      // 生活(食事・風呂 など)
+  life: [-3, 0],      // 生活(食事・風呂など)
   none: [-4, -1.5],
   blank: [1.5, 1.5],
 });
@@ -149,8 +149,8 @@ const alive = (x) => !!x && typeof x === 'object' && !x.deletedAt;
 const clamp = (v) => Math.max(0, Math.min(100, v));
 
 /**
- * 記録の種類(純関数): cat = { id, name, kind }(カテゴリ)・role = { work, drift, rest }(その記録の 数え方)。
- * 体を使うか どうかは カテゴリの名前から 見立てる(バイト・家事 = 体 / 運動・筋トレ = 運動)。当たらなければ 作業は「頭」、作業いがいは「趣味」。
+ * 記録の種類(純関数): cat = { id, name, kind }(カテゴリ)・role = { work, drift, rest }(その記録の数え方)。
+ * 体を使うかどうかはカテゴリの名前から見立てる(バイト・家事 = 体 / 運動・筋トレ = 運動)。当たらなければ作業は「頭」、作業いがいは「趣味」。
  */
 export function classify(cat, role) {
   const id = cat?.id, name = String(cat?.name || ''), r = role || {};
@@ -163,20 +163,20 @@ export function classify(cat, role) {
   if (cat?.kind === 'life' || id === 'life') return 'life';
   return 'play';
 }
-/** スキルに 数える種類か(作業・趣味・運動) */
+/** スキルに数える種類か(作業・趣味・運動) */
 export const isSkill = (cls) => cls === 'mind' || cls === 'body' || cls === 'play' || cls === 'sport';
 
-/** ランクの 文字(純関数): 0〜99 = I … 900〜999 = S・1000〜 = SS・1100〜 = SSS */
+/** ランクの文字(純関数): 0〜99 = I…900〜999 = S・1000〜 = SS・1100〜 = SSS */
 export function rankOf(v) {
   const x = Math.max(0, Math.floor(Number.isFinite(v) ? v : 0));
   return x >= 1100 ? 'SSS' : x >= 1000 ? 'SS' : RANKS[Math.floor(x / 100)];
 }
-/** 同じ Lv の中での 位置(純関数): 基本アビリティの 合計が 500 未満 = ロー・1000 未満 = ミッド・それ以上 = ハイ */
+/** 同じLvの中での位置(純関数): 基本アビリティの合計が500未満 = ロー・1000未満 = ミッド・それ以上 = ハイ */
 export const tierOf = (total) => (total >= 1000 ? 'ハイ' : total >= 500 ? 'ミッド' : 'ロー');
 
 /**
- * 記録を 時間の順の 区間に(純関数): [{ a, b, cls, date, catId }](a・b は base の日の 0:00 からの 分)。
- * classOf(entry) → 種類。記録中(end が null)は nowAbs まで。重なりは 後の記録を 優先して 前を 切る。from より前・nowAbs より後は 切る。
+ * 記録を時間の順の区間に(純関数): [{ a, b, cls, date, catId }](a・bはbaseの日の0:00からの分)。
+ * classOf(entry) → 種類。記録中(endがnull)はnowAbsまで。重なりは後の記録を優先して前を切る。fromより前・nowAbsより後は切る。
  */
 export function spans(entries, baseDate, nowAbs, classOf, from = 0) {
   const b0 = dayNum(baseDate), out = [];
@@ -186,7 +186,7 @@ export function spans(entries, baseDate, nowAbs, classOf, from = 0) {
     const d = dayNum(e.date), s = hm(e.start); if (d == null || s == null) continue;
     const a = (d - b0) * 1440 + s, en = e.end == null ? null : hm(e.end);
     let b = en == null ? nowAbs : (d - b0) * 1440 + en;
-    if (en == null && b - a > 1440) b = a; // 止め忘れ(24 時間を超える 記録中)は 数えない
+    if (en == null && b - a > 1440) b = a; // 止め忘れ(24時間を超える記録中)は数えない
     const x = Math.max(a, from), y = Math.min(b, nowAbs);
     if (y > x) out.push({ a: x, b: y, cls: classOf(e), date: e.date, catId: e.categoryId });
   }
@@ -196,8 +196,8 @@ export function spans(entries, baseDate, nowAbs, classOf, from = 0) {
 }
 
 /**
- * HP / MP(純関数): 直近 days 日の記録を たどる。today = 今日の日付・nowMin = いまの分。
- * 戻り値 { hp, mp, hp0, mp0(今日の 0:00 の値), today:[{ cls, min, hp, mp }](今日の 増減を 種類ごとに・時間の長い順), curve:[{ t, hp, mp }](今日の 動き) }
+ * HP / MP(純関数): 直近days日の記録をたどる。today = 今日の日付・nowMin = いまの分。
+ * 戻り値{ hp, mp, hp0, mp0(今日の0:00の値), today:[{ cls, min, hp, mp }](今日の増減を種類ごとに・時間の長い順), curve:[{ t, hp, mp }](今日の動き) }
  */
 export function vitals(entries, today, nowMin, classOf, { days = VITAL_DAYS, start = VITAL_START } = {}) {
   const t0 = dayNum(today); if (t0 == null) return { hp: start, mp: start, hp0: start, mp0: start, today: [], curve: [] };
@@ -205,7 +205,7 @@ export function vitals(entries, today, nowMin, classOf, { days = VITAL_DAYS, sta
   const nowAbs = days * 1440 + Math.max(0, nowMin), todayAbs = days * 1440;
   const list = spans(entries, baseKey, nowAbs, classOf);
   let hp = start, mp = start, hp0 = null, mp0 = null, at = 0;
-  const by = {}, curve = []; // curve(v0.99.1): 今日の 0:00 からの HP / MP の 動き [{ t(分), hp, mp }](線の もと)
+  const by = {}, curve = []; // curve(v0.99.1): 今日の0:00からのHP / MPの動き[{ t(分), hp, mp }](線のもと)
   const run = (a, b, cls) => {
     if (b <= a) return;
     if (a < todayAbs && b > todayAbs) { run(a, todayAbs, cls); run(todayAbs, b, cls); return; }
@@ -223,11 +223,11 @@ export function vitals(entries, today, nowMin, classOf, { days = VITAL_DAYS, sta
 }
 
 /**
- * 成長(純関数): これまでの ぜんぶの記録と タスクを 日付の順に たどる。classOf(entry) → 種類・workOf(entry) → 作業に 数えるか。
- * 戻り値 { lv, tier, total, abilities:[{ key, name, value, rank, today }], top, ready(どれかが D 以上), featToday, dev:[{ key, name, n }], ups:[{ date, lv, top }],
- *          skills:[{ id, name, desc, need, unit, have, got, rank, prev, next }], trials:[{ id, name, desc, need, unit, have, rate, got }](今週の 3 つ), trialDaysLeft, owned:{ moods, jobs, trials:{ id: 回数 } }(集めた 二つ名・職業・果たした試練), cats:[{ id, min }](時間の 多い順) }
+ * 成長(純関数): これまでのぜんぶの記録とタスクを日付の順にたどる。classOf(entry) → 種類・workOf(entry) → 作業に数えるか。
+ * 戻り値{ lv, tier, total, abilities:[{ key, name, value, rank, today }], top, ready(どれかがD以上), featToday, dev:[{ key, name, n }], ups:[{ date, lv, top }],
+ *          skills:[{ id, name, desc, need, unit, have, got, rank, prev, next }], trials:[{ id, name, desc, need, unit, have, rate, got }](今週の3つ), trialDaysLeft, owned:{ moods, jobs, trials:{ id: 回数} }(集めた二つ名・職業・果たした試練), cats:[{ id, min }](時間の多い順) }
  */
-export function growth(entries, tasks, today, nowMin, classOf, workOf, { trials = true } = {}) { // trials: false は テスト用(試練を 偉業に 数えない)
+export function growth(entries, tasks, today, nowMin, classOf, workOf, { trials = true } = {}) { // trials: falseはテスト用(試練を偉業に数えない)
   const t0 = dayNum(today), days = {}, cat = {}, catCls = {};
   const day =(k) => days[k] || (days[k] = { mind: 0, body: 0, sport: 0, play: 0, sleep: 0, rest: 0, drift: 0, work: 0, morning: 0, night: 0, long: 0, early: false, any: false, done: 0, onTime: 0, checks: 0, cats: {} });
   if (t0 != null) for (const e of Object.values(entries || {})) {
@@ -249,8 +249,8 @@ export function growth(entries, tasks, today, nowMin, classOf, workOf, { trials 
   const ab = { str: 0, end: 0, dex: 0, agi: 0, mag: 0 }, dev = {}, ups = [];
   const cnt = { dawn: 0, moon: 0, chain: 0, long: 0, promise: 0, sleep: 0, habit: 0, trial: 0 };
   let lv = 1, before = null, run = 0, prev = null;
-  const ownMood = new Set(['free']), ownJob = new Set(['traveler']), cleared = {}; // 集めたもの(v0.101): 週の 過ごし方で 手に入る 二つ名と 職業・果たした試練の 回数
-  let wkMon = null, wk = newWeek(), wkGot = new Set(), wkTrials = []; // 今週の試練: 週が 替わるたびに 集計と 3 つを 取り直す
+  const ownMood = new Set(['free']), ownJob = new Set(['traveler']), cleared = {}; // 集めたもの(v0.101): 週の過ごし方で手に入る二つ名と職業・果たした試練の回数
+  let wkMon = null, wk = newWeek(), wkGot = new Set(), wkTrials = []; // 今週の試練: 週が替わるたびに集計と3つを取り直す
   const topOf = () => ABILITIES.reduce((a, x) => (ab[x.key] > ab[a] ? x.key : a), ABILITIES[0].key);
   for (const k of Object.keys(days).sort()) {
     const o = days[k], d = dayNum(k);
@@ -266,20 +266,20 @@ export function growth(entries, tasks, today, nowMin, classOf, workOf, { trials 
     const mon = monOf(d);
     if (mon !== wkMon) { wkMon = mon; wk = newWeek(); wkGot = new Set(); wkTrials = pickTrials(mon); }
     addWeek(wk, o, d);
-    for (const tr of wkTrials) if (!wkGot.has(tr.id) && tr.val(wk) >= tr.need) { wkGot.add(tr.id); cnt.trial++; cleared[tr.id] = (cleared[tr.id] || 0) + 1; if (trials) o.featTrial = true; } // 試練を 果たした日は 偉業
+    for (const tr of wkTrials) if (!wkGot.has(tr.id) && tr.val(wk) >= tr.need) { wkGot.add(tr.id); cnt.trial++; cleared[tr.id] = (cleared[tr.id] || 0) + 1; if (trials) o.featTrial = true; } // 試練を果たした日は偉業
     ownMood.add(weekMood(wk)); ownJob.add(weekJob(wk));
-    if (k < today) { // 更新は 日が 変わったとき: 資格(D 以上)と その日の 偉業が そろえば Lv が 上がり、アビリティは 0 から
+    if (k < today) { // 更新は日が変わったとき: 資格(D以上)とその日の偉業がそろえばLvが上がり、アビリティは0から
       const top = topOf();
       if (ab[top] >= RANK_UP && (o.work >= FEAT_WORK || o.done >= FEAT_TASKS || o.featTrial)) { lv++; dev[top] = (dev[top] || 0) + 1; ups.push({ date: k, lv, top }); for (const x of ABILITIES) ab[x.key] = 0; }
     }
   }
   if (!before) before = { ...ab };
   const curMon = t0 == null ? null : monOf(t0);
-  if (wkMon !== curMon) { wk = newWeek(); wkGot = new Set(); wkTrials = curMon == null ? [] : pickTrials(curMon); } // 今週は まだ 記録が 無い
+  if (wkMon !== curMon) { wk = newWeek(); wkGot = new Set(); wkTrials = curMon == null ? [] : pickTrials(curMon); } // 今週はまだ記録が無い
   const have = { ...cnt, moon: Math.floor(cnt.moon / 60), dual: Math.floor((Object.values(cat).sort((a, b) => b - a)[1] || 0) / 60) };
   const abilities = ABILITIES.map((x) => ({ key: x.key, name: x.name, value: Math.floor(ab[x.key]), rank: rankOf(ab[x.key]), today: Math.floor(ab[x.key]) - Math.floor(before[x.key]) }));
   const total = abilities.reduce((a, x) => a + x.value, 0), top = topOf(), td = days[today];
-  const clsOf = (id) => Object.entries(catCls[id] || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || 'mind'; // その カテゴリで いちばん 長い 種類(魔法の 型)
+  const clsOf = (id) => Object.entries(catCls[id] || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || 'mind'; // そのカテゴリでいちばん長い種類(魔法の型)
   const cats = Object.entries(cat).map(([id, min]) => ({ id, min, cls: clsOf(id), today: (td && td.cats[id]) || 0 })).sort((a, b) => b.min - a.min);
   return {
     magic: magic(cats),
@@ -291,12 +291,12 @@ export function growth(entries, tasks, today, nowMin, classOf, workOf, { trials 
     cats,
   };
 }
-/** Lv が 上がった 知らせ(純関数・v0.102): 昨日の 終わりに 上がっていれば { lv, dev(残った 発展アビリティの名前) }、そうでなければ null(知らせるのは 上がった 次の日の 1 日だけ) */
+/** Lvが上がった知らせ(純関数・v0.102): 昨日の終わりに上がっていれば{ lv, dev(残った発展アビリティの名前) }、そうでなければnull(知らせるのは上がった次の日の1日だけ) */
 export function lvUpOn(g, today) {
   const last = g && Array.isArray(g.ups) && g.ups.length ? g.ups[g.ups.length - 1] : null, t = dayNum(today), d = last ? dayNum(last.date) : null;
   return last && t != null && d != null && t - d === 1 ? { lv: last.lv, dev: DEV[last.top] || '' } : null;
 }
-/** ISO の時刻 → その端末の 日付(YYYY-MM-DD)。読めなければ 頭の 10 字 */
+/** ISOの時刻 → その端末の日付(YYYY-MM-DD)。読めなければ頭の10字 */
 function localDay(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
@@ -306,10 +306,10 @@ function localDay(iso) {
 export const JOBS = Object.freeze({ sage: '賢者', warrior: '戦士', bard: '吟遊詩人', monk: '武闘家', knight: '魔法戦士', traveler: '旅人' });
 export const MOODS = Object.freeze({ dawn: '朝焼けの', moon: '月夜の', steady: 'たゆまぬ', rested: 'よく眠る', free: '気ままな' });
 /**
- * 今週のキャラクター(純関数): 直近 7 日の記録から 職業と 二つ名を 決める。
- *   職業: 頭の作業が 多い = 賢者 / 体の作業 = 戦士 / 頭と 体が どちらも 3 割以上 = 魔法戦士 / 趣味 = 吟遊詩人 / 運動 = 武闘家 / 合わせて 5 時間に 届かない = 旅人
- *   二つ名: 動いた日が 6 日以上 = たゆまぬ / 昼 12 時より前が 半分以上 = 朝焼けの / 20 時より後が 4 割以上 = 月夜の / 睡眠が 1 日 7 時間以上 = よく眠る / ほか = 気ままな
- * 戻り値 { job, mood, title, top(いちばん 長かった カテゴリの id・無ければ null), topMin, activeMin, days }
+ * 今週のキャラクター(純関数): 直近7日の記録から職業と二つ名を決める。
+ *   職業: 頭の作業が多い = 賢者 / 体の作業 = 戦士 / 頭と体がどちらも3割以上 = 魔法戦士 / 趣味 = 吟遊詩人 / 運動 = 武闘家 / 合わせて5時間に届かない = 旅人
+ *   二つ名: 動いた日が6日以上 = たゆまぬ / 昼12時より前が半分以上 = 朝焼けの / 20時より後が4割以上 = 月夜の / 睡眠が1日7時間以上 = よく眠る / ほか = 気ままな
+ * 戻り値{ job, mood, title, top(いちばん長かったカテゴリのid・無ければnull), topMin, activeMin, days }
  */
 export function character(entries, today, nowMin, classOf) {
   const t0 = dayNum(today);
@@ -337,42 +337,42 @@ export function character(entries, today, nowMin, classOf) {
   const mood = !active ? 'free' : days.size >= 6 ? 'steady' : early >= active * 0.5 ? 'dawn' : late >= active * 0.4 ? 'moon' : sleepMin >= 7 * 60 * 7 ? 'rested' : 'free';
   return { job, mood, title: `${MOODS[mood]} ${JOBS[job]}`, top: top ? top[0] : null, topMin: top ? top[1] : 0, activeMin: active, days: days.size };
 }
-/** その週の集計から 職業(純関数・character と 同じ 決まり) */
+/** その週の集計から職業(純関数・characterと同じ決まり) */
 export function weekJob(w) {
   const by = { mind: w.mind, body: w.body, play: w.play, sport: w.sport }, active = w.mind + w.body + w.play + w.sport;
   if (active < 300) return 'traveler';
   if (by.mind >= active * 0.3 && by.body >= active * 0.3) return 'knight';
   return { mind: 'sage', body: 'warrior', play: 'bard', sport: 'monk' }[Object.entries(by).sort((a, b) => b[1] - a[1])[0][0]];
 }
-/** その週の集計から 二つ名(純関数): 作業を 記録した日が 6 日以上 = たゆまぬ / 午前に 始めた作業が 半分以上 = 朝焼けの / 22 時からの 作業が 4 割以上 = 月夜の / 睡眠が 49 時間以上 = よく眠る / ほか = 気ままな */
+/** その週の集計から二つ名(純関数): 作業を記録した日が6日以上 = たゆまぬ / 午前に始めた作業が半分以上 = 朝焼けの / 22時からの作業が4割以上 = 月夜の / 睡眠が49時間以上 = よく眠る / ほか = 気ままな */
 export function weekMood(w) {
   if (!(w.work > 0)) return w.sleep >= 2940 ? 'rested' : 'free';
   return w.workDays >= 6 ? 'steady' : w.morning >= w.work * 0.5 ? 'dawn' : w.night >= w.work * 0.4 ? 'moon' : w.sleep >= 2940 ? 'rested' : 'free';
 }
-/** 試練を 果たすと 手に入る 二つ名 */
-export const trialTitle = (tr) => ({ twin: '二兎を 追う', step: '一歩ずつの' }[tr.id] || `${tr.name}の`);
+/** 試練を果たすと手に入る二つ名 */
+export const trialTitle = (tr) => ({ twin: '二兎を追う', step: '一歩ずつの' }[tr.id] || `${tr.name}の`);
 /**
- * 集められる 二つ名の 一覧(v0.101・ユーザー要望「形容詞と 職業の 肩書きを 変えられる・集められるように」): 週の 過ごし方の 5 つ + 試練の 24(果たすと 手に入る)。
- * key は 過ごし方 = MOODS の鍵・試練 = 't:' + 試練の id。how は 手に入れ方
+ * 集められる二つ名の一覧(v0.101・ユーザー要望「形容詞と職業の肩書きを変えられる・集められるように」): 週の過ごし方の5つ + 試練の24(果たすと手に入る)。
+ * keyは過ごし方 = MOODSの鍵・試練 = 't:' + 試練のid。howは手に入れ方
  */
 export const ADJ = Object.freeze([
   { key: 'free', text: MOODS.free, how: 'はじめから' },
-  { key: 'steady', text: MOODS.steady, how: '作業を 記録した日が 6 日以上の週' },
-  { key: 'dawn', text: MOODS.dawn, how: '午前に 始めた作業が 半分以上の週' },
-  { key: 'moon', text: MOODS.moon, how: '夜の作業が 4 割以上の週' },
-  { key: 'rested', text: MOODS.rested, how: '1 日 7 時間以上 寝た週' },
-  ...TRIALS.map((t) => ({ key: `t:${t.id}`, text: trialTitle(t), how: `試練「${t.name}」を 果たす` })),
+  { key: 'steady', text: MOODS.steady, how: '作業を記録した日が6日以上の週' },
+  { key: 'dawn', text: MOODS.dawn, how: '午前に始めた作業が半分以上の週' },
+  { key: 'moon', text: MOODS.moon, how: '夜の作業が4割以上の週' },
+  { key: 'rested', text: MOODS.rested, how: '1日7時間以上寝た週' },
+  ...TRIALS.map((t) => ({ key: `t:${t.id}`, text: trialTitle(t), how: `試練「${t.name}」を果たす` })),
 ]);
-export const JOB_HOW = Object.freeze({ traveler: 'はじめから', sage: '頭の作業が 多い週', warrior: '体の作業が 多い週', knight: '頭と 体の作業が どちらも 3 割以上の週', bard: '趣味が 多い週', monk: '運動が 多い週' });
-/** 持っている 二つ名か / 職業か(純関数): auto = 今週の キャラクター(いまの 二つ名と 職業は いつでも 使える) */
+export const JOB_HOW = Object.freeze({ traveler: 'はじめから', sage: '頭の作業が多い週', warrior: '体の作業が多い週', knight: '頭と体の作業がどちらも3割以上の週', bard: '趣味が多い週', monk: '運動が多い週' });
+/** 持っている二つ名か / 職業か(純関数): auto = 今週のキャラクター(いまの二つ名と職業はいつでも使える) */
 export function ownsAdj(key, owned, auto) {
   if (key === auto?.mood) return true;
   return String(key).startsWith('t:') ? (owned?.trials?.[String(key).slice(2)] || 0) > 0 : !!owned?.moods?.includes(key);
 }
 export const ownsJob = (key, owned, auto) => key === auto?.job || !!owned?.jobs?.includes(key);
 /**
- * 出す 肩書き(純関数): えらんだもの(sel.adj / sel.job)を 持っていれば それ、無ければ 今週の おまかせ。
- * 戻り値 { adj, job, mood(絵の 後ろの印: 過ごし方の 二つ名なら その鍵・試練のものは 'free'), title, autoAdj, autoJob }
+ * 出す肩書き(純関数): えらんだもの(sel.adj / sel.job)を持っていればそれ、無ければ今週のおまかせ。
+ * 戻り値{ adj, job, mood(絵の後ろの印: 過ごし方の二つ名ならその鍵・試練のものは'free'), title, autoAdj, autoJob }
  */
 export function resolveTitle(sel, auto, owned) {
   const a = ADJ.find((x) => x.key === sel?.adj && ownsAdj(x.key, owned, auto)) || null;
@@ -380,7 +380,7 @@ export function resolveTitle(sel, auto, owned) {
   const adj = a ? a.key : auto.mood, job = j || auto.job;
   return { adj, job, mood: Object.hasOwn(MOODS, adj) ? adj : 'free', title: `${a ? a.text : MOODS[auto.mood]} ${JOBS[job]}`, autoAdj: !a, autoJob: !j };
 }
-/** 設定 settings.rpg を正規化(純関数): enabled(既定は 入)・adj / job(えらんだ 二つ名と 職業の鍵。null = 今週の おまかせ) */
+/** 設定settings.rpgを正規化(純関数): enabled(既定は入)・adj / job(えらんだ二つ名と職業の鍵。null = 今週のおまかせ) */
 export function normalizeRpg(raw) {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   return { enabled: o.enabled !== false, adj: ADJ.some((x) => x.key === o.adj) ? o.adj : null, job: typeof o.job === 'string' && Object.hasOwn(JOBS, o.job) ? o.job : null };

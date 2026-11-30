@@ -1,8 +1,8 @@
-// merihari ─ ui.js: 共通の DOM ヘルパー(el / toast / sheet)。ユーザー文字列は必ず textContent で描く。
+// merihari ─ ui.js: 共通のDOMヘルパー(el / toast / sheet)。ユーザー文字列は必ずtextContentで描く。
 
 /**
  * el('div.card#x', {attr: v, onclick: fn}, 'text', childEl, ...)
- * 文字列の子は textContent として追加される(innerHTML は使わない)。
+ * 文字列の子はtextContentとして追加される(innerHTMLは使わない)。
  */
 export function el(spec, attrs, ...children) {
   if (attrs != null && (typeof attrs !== 'object' || attrs instanceof Node || Array.isArray(attrs))) { children.unshift(attrs); attrs = null; }
@@ -35,7 +35,7 @@ export function append(node, children) {
 export function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-/** svg('circle', {cx:..}, ...children): SVG 名前空間の要素(リング・ピクトグラム用)。属性はすべて setAttribute */
+/** svg('circle', {cx:..}, ...children): SVG名前空間の要素(リング・ピクトグラム用)。属性はすべてsetAttribute */
 export function svg(tag, attrs = {}, ...children) {
   const node = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === 'class') node.setAttribute('class', v); else node.setAttribute(k, v === true ? '' : v); }
@@ -44,8 +44,8 @@ export function svg(tag, attrs = {}, ...children) {
 }
 
 /**
- * 進み具合のリング(bondavi 風: 中央に主役1つ)。pct 0〜1。中身は children(DOM)。
- * 戻り値 { node, set(pct) }。set は stroke-dashoffset だけを触る(毎秒 innerHTML しない)
+ * 進み具合のリング(bondavi風: 中央に主役1つ)。pct 0〜1。中身はchildren(DOM)。
+ * 戻り値{ node, set(pct) }。setはstroke-dashoffsetだけを触る(毎秒innerHTMLしない)
  */
 export function ring(pct, children, { size = 240, stroke = 12 } = {}) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
@@ -61,7 +61,7 @@ export function ring(pct, children, { size = 240, stroke = 12 } = {}) {
 
 /**
  * 時刻の入力(v0.11): クロックウィジェット。ボタンに時刻を出し、タップで時計の文字盤(時 → 分)から選ぶ(セレクトやスピナーを使わない)。
- * value 'HH:MM' | ''。opts { onchange(v), allowEmpty, emptyLabel, label }。戻り値はボタン要素(.value で読める・.set(v) で変えられる)
+ * value 'HH:MM' | ''。opts { onchange(v), allowEmpty, emptyLabel, label }。戻り値はボタン要素(.valueで読める・.set(v)で変えられる)
  */
 export function timeField(value, opts = {}) {
   const btn = el('button.tfield', { type: 'button', 'aria-label': opts.label || '時刻' });
@@ -96,7 +96,7 @@ export function clockSheet(value, { onpick, allowEmpty = false, title = null } =
       : Array.from({ length: 12 }, (_, i) => ({ v: i * 5, i, r: RO }));
     const sel = stage === 'h' ? h : mi;
     const cur = items.find((x) => x.v === sel) || items[0];
-    const [hx, hy] = stage === 'm' ? pos(mi / 5, RO) : pos(cur.i, cur.r); // 分は 1 分刻みの角度(v0.12: なぞると 1 分単位)
+    const [hx, hy] = stage === 'm' ? pos(mi / 5, RO) : pos(cur.i, cur.r); // 分は1分刻みの角度(v0.12: なぞると1分単位)
     face.append(svg('line', { class: 'clock-hand', x1: C, y1: C, x2: hx, y2: hy }), svg('circle', { class: 'clock-pin', cx: C, cy: C, r: 3 }));
     if (stage === 'm' && mi % 5) { const [fx, fy] = pos(mi / 5, RO); face.append(svg('circle', { class: 'clock-fine', cx: fx, cy: fy, r: 5 })); }
     for (const it of items) {
@@ -110,11 +110,11 @@ export function clockSheet(value, { onpick, allowEmpty = false, title = null } =
     const ang = Math.atan2(y, x) + Math.PI / 2;
     const i = ((Math.round((ang / (Math.PI * 2)) * 12) % 12) + 12) % 12;
     if (stage === 'h') h = Math.hypot(x, y) < (RO + RI) / 2 ? i : i + 12;
-    else mi = ev.type === 'pointermove' ? ((Math.round((ang / (Math.PI * 2)) * 60) % 60) + 60) % 60 : i * 5; // タップは 5 分刻み・なぞると 1 分刻み
+    else mi = ev.type === 'pointermove' ? ((Math.round((ang / (Math.PI * 2)) * 60) % 60) + 60) % 60 : i * 5; // タップは5分刻み・なぞると1分刻み
     draw();
   };
   const nudge = (d) => { let t = h * 60 + mi + d; t = ((t % 1440) + 1440) % 1440; h = Math.floor(t / 60); mi = t % 60; stage = 'm'; draw(); };
-  const fine = el('div.row.clock-fine-row', [-5, -1, 1, 5].map((d) => el('button.btn.sm', { type: 'button', 'aria-label': `${d > 0 ? '+' : ''}${d} 分`, onclick: () => nudge(d) }, `${d > 0 ? '+' : '−'}${Math.abs(d)}`)));
+  const fine = el('div.row.clock-fine-row', [-5, -1, 1, 5].map((d) => el('button.btn.sm', { type: 'button', 'aria-label': `${d > 0 ? '+' : ''}${d}分`, onclick: () => nudge(d) }, `${d > 0 ? '+' : '−'}${Math.abs(d)}`)));
   let pressed = false, close;
   face.addEventListener('pointerdown', (e) => { pressed = true; face.setPointerCapture(e.pointerId); pick(e); });
   face.addEventListener('pointermove', (e) => { if (pressed) pick(e); });
@@ -136,7 +136,7 @@ export function clockSheet(value, { onpick, allowEmpty = false, title = null } =
 }
 
 let toastTimer = null;
-/** 開発・テストの印(v0.25・レビュー A-7/B-4): localhost か ?test のときだけ window.M と クライアント ID の上書き欄を出す */
+/** 開発・テストの印(v0.25・レビューA-7/B-4): localhostか ?testのときだけwindow.MとクライアントIDの上書き欄を出す */
 export const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has('test');
 
 export function toast(msg) {
@@ -149,17 +149,17 @@ export function toast(msg) {
 }
 
 /**
- * シートを閉じた直後の click を捨てる(v0.23.1・実機 FB「時刻をセットし終えたとき他のチップを押してしまう」):
- * 時計の文字盤は分を選んだ pointerup で閉じるが、タッチでは touchend のあとに click が合成され、閉じたシートの下にあったチップに落ちていた。
- * 閉じてから 350ms はブラウザ由来(isTrusted)の click を止める。keepFocus などアプリが起こす click は通す。
+ * シートを閉じた直後のclickを捨てる(v0.23.1・実機FB「時刻をセットし終えたとき他のチップを押してしまう」):
+ * 時計の文字盤は分を選んだpointerupで閉じるが、タッチではtouchendのあとにclickが合成され、閉じたシートの下にあったチップに落ちていた。
+ * 閉じてから350msはブラウザ由来(isTrusted)のclickを止める。keepFocusなどアプリが起こすclickは通す。
  */
 let lastSheetClose = -Infinity; // 起動直後に効かないように(テストで検出)
 const SHEET_CLICK_GUARD_MS = 350;
 document.addEventListener('click', (e) => { if (e.isTrusted && performance.now() - lastSheetClose < SHEET_CLICK_GUARD_MS) { e.stopPropagation(); e.preventDefault(); } }, true);
 export const sheetJustClosed = () => performance.now() - lastSheetClose < SHEET_CLICK_GUARD_MS;
 
-/** 下から出るシート。build(close) が返す要素を中に入れる。背景タップで閉じる */
-export function sheet(build, onClose = null, { cls = null, full = false } = {}) { // cls(v0.43.1): シートに足すクラス(高さを固定するキャッチアップの一覧など)・full(v0.90): 画面ぜんたいを使う(英単語。下から出る形ではなく 画面が替わる・背景のタップでは閉じない)
+/** 下から出るシート。build(close)が返す要素を中に入れる。背景タップで閉じる */
+export function sheet(build, onClose = null, { cls = null, full = false } = {}) { // cls(v0.43.1): シートに足すクラス(高さを固定するキャッチアップの一覧など)・full(v0.90): 画面ぜんたいを使う(英単語。下から出る形ではなく画面が替わる・背景のタップでは閉じない)
   const ov = el('div.overlay', { role: 'dialog', 'aria-modal': 'true' });
   let closed = false;
   const close = () => { if (closed) return; closed = true; lastSheetClose = performance.now(); ov.remove(); document.removeEventListener('keydown', onKey); if (onClose) onClose(); };
@@ -187,13 +187,13 @@ export function confirmSheet(title, body, okLabel, onOk, danger = false) {
 export const DAY_JA = ['日', '月', '火', '水', '木', '金', '土'];
 
 /**
- * 引っ張って並べ替え(v0.28.1・実機 FB ⑨・設定 › カテゴリ): list の中の rowSelector の行を、handleSelector(≡)を押さえて上下に動かす。
- * pointer events(タッチ・マウス共通。≡ は touch-action:none)。押さえた行は指について動き(transform)、他の行は通り過ぎた分だけずれる。DOM は動かさない。
- * 離したら位置が変わったときだけ onMove(from, to)(呼ぶ側が保存して描き直す)。≡ にフォーカスして ↑ ↓ でも 1 つずつ動く。
+ * 引っ張って並べ替え(v0.28.1・実機FB ⑨・設定 › カテゴリ): listの中のrowSelectorの行を、handleSelector(≡)を押さえて上下に動かす。
+ * pointer events(タッチ・マウス共通。≡はtouch-action:none)。押さえた行は指について動き(transform)、他の行は通り過ぎた分だけずれる。DOMは動かさない。
+ * 離したら位置が変わったときだけonMove(from, to)(呼ぶ側が保存して描き直す)。≡にフォーカスして ↑ ↓ でも1つずつ動く。
  */
 export function sortable(list, { rowSelector, handleSelector, onMove }) {
   const rows = () => [...list.querySelectorAll(rowSelector)];
-  let st = null; // { id, row, from, to, y0, mids: 各行の中点(押さえた時点), h: 押さえた行の高さ }
+  let st = null; // { id, row, from, to, y0, mids: 各行の中点(押さえた時点), h: 押さえた行の高さ}
   const finish = () => { if (!st) return; const { from, to } = st; rows().forEach((r) => { r.style.transform = ''; r.classList.remove('lifting'); }); list.classList.remove('sorting'); st = null; if (from !== to) onMove(from, to); };
   list.addEventListener('pointerdown', (e) => {
     const h = e.target.closest(handleSelector); if (!h || !list.contains(h) || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -229,10 +229,10 @@ export function sortable(list, { rowSelector, handleSelector, onMove }) {
 }
 
 /**
- * 入力中にボタンを押してもキーボードを閉じない(v0.22.1・実機 FB): iOS はボタンのタップで入力欄がフォーカスを失い、キーボードが閉じる
- * (かんたん追加の 種類 / チップ、日記の「材料」)。container の中で selector に当たるボタンを、within(省略時は container)の入力欄に
- * フォーカスがあるときに触ると、touchend を preventDefault して自分で click を起こす(合成の mousedown が起きないのでフォーカスが外れない)。
- * 指が 10px 動いたらスクロールとみなして何もしない。マウスは mousedown の preventDefault。時計・日付のように別のシートを開くボタンには付けない。
+ * 入力中にボタンを押してもキーボードを閉じない(v0.22.1・実機FB): iOSはボタンのタップで入力欄がフォーカスを失い、キーボードが閉じる
+ * (かんたん追加の種類 / チップ、日記の「材料」)。containerの中でselectorに当たるボタンを、within(省略時はcontainer)の入力欄に
+ * フォーカスがあるときに触ると、touchendをpreventDefaultして自分でclickを起こす(合成のmousedownが起きないのでフォーカスが外れない)。
+ * 指が10px動いたらスクロールとみなして何もしない。マウスはmousedownのpreventDefault。時計・日付のように別のシートを開くボタンには付けない。
  */
 export function keepFocus(container, { selector = 'button', within = null } = {}) {
   const editing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && (within || container).contains(a) ? a : null; };

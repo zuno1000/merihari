@@ -1,21 +1,21 @@
-// merihari ─ ui-tasks.js: 「タスク」画面(仕様書 §4.2・F5-1)。かんたん追加(名前1行+種類/いつまで/どれくらい/カテゴリのチップ)と一覧。
-// v0.15: 理想スケジュールは無いので、タスクは「目安」(期限から逆算した今日の量・毎日 ◯分・毎週 ◯時間・やりたいこと)を持つだけ。
-// v0.22: 既定は「メモ」(名前だけで Enter・分類はあとで。F5-11)。習慣・やりたいことは ▶ で「区切り」つきに始め、続いた日数を出す(F5-12)。
-// v0.26: 画面は 期限切れ / 今日 だけ。メモ / 期限までに / 習慣 / やりたいこと / 完了 は「リスト」のタイルから 1 画面はさんで開く(F5-13)。▶ は FEATURES.TASK_START(features.js)で非表示。
-// v0.44(F5-2 廃止・FEATURES.TASK_ESTIMATE=false): タスクは「どれくらい」を持たず、期限(日付+時刻・いつまで のどれでも時刻を付けられる)だけ。画面は 期限切れ / 今日が期限 / 1週間以内が期限(v0.47.2・ユーザー要望。v0.44〜v0.47.1 は「今週」=日曜まで)→ リスト。
-// v0.47(ユーザー要望): かんたん追加の種類の並びは タスク / 習慣 / やりたいこと / メモ で、既定は「タスク」(メモは最後・区分の画面はその種類のまま)。見出しは「今日が期限」。
-//   1週間以内が期限のうち 明日が期限 の行は薄い色で目立たせ(.trow.due-tmr)、今日が期限 の行はそれより強く(.trow.due-today)。今日 > 明日 > それ以外 の順に目立つ。
-// v0.17: 追加のとき 種類(タスク / 習慣 / やりたいこと)を先に選ぶ。タスクは「毎週繰り返す」(課題: 済んで期限を過ぎたら翌週の分が出る・F5-9)と「時間なし」(用事: チェックで済ませる・F5-10)を持てる。
+// merihari ─ ui-tasks.js: 「タスク」画面(仕様書§4.2・F5-1)。かんたん追加(名前1行+種類/いつまで/どれくらい/カテゴリのチップ)と一覧。
+// v0.15: 理想スケジュールは無いので、タスクは「目安」(期限から逆算した今日の量・毎日◯分・毎週◯時間・やりたいこと)を持つだけ。
+// v0.22: 既定は「メモ」(名前だけでEnter・分類はあとで。F5-11)。習慣・やりたいことは ▶ で「区切り」つきに始め、続いた日数を出す(F5-12)。
+// v0.26: 画面は期限切れ / 今日だけ。メモ / 期限までに / 習慣 / やりたいこと / 完了は「リスト」のタイルから1画面はさんで開く(F5-13)。▶ はFEATURES.TASK_START(features.js)で非表示。
+// v0.44(F5-2廃止・FEATURES.TASK_ESTIMATE=false): タスクは「どれくらい」を持たず、期限(日付+時刻・いつまでのどれでも時刻を付けられる)だけ。画面は期限切れ / 今日が期限 / 1週間以内が期限(v0.47.2・ユーザー要望。v0.44〜v0.47.1は「今週」=日曜まで)→ リスト。
+// v0.47(ユーザー要望): かんたん追加の種類の並びはタスク / 習慣 / やりたいこと / メモで、既定は「タスク」(メモは最後・区分の画面はその種類のまま)。見出しは「今日が期限」。
+//   1週間以内が期限のうち明日が期限の行は薄い色で目立たせ(.trow.due-tmr)、今日が期限の行はそれより強く(.trow.due-today)。今日 > 明日 > それ以外の順に目立つ。
+// v0.17: 追加のとき種類(タスク / 習慣 / やりたいこと)を先に選ぶ。タスクは「毎週繰り返す」(課題: 済んで期限を過ぎたら翌週の分が出る・F5-9)と「時間なし」(用事: チェックで済ませる・F5-10)を持てる。
 import { el, clear, toast, sheet, confirmSheet, svg, timeField, keepFocus } from './ui.js';
 import * as store from './store.js';
 import * as plan from './plan.js';
-import { extSection } from './ui-ext.js'; // v0.96・F28: 外部のタスクリスト(既存の一覧とは 分けた区画)
+import { extSection } from './ui-ext.js'; // v0.96・F28: 外部のタスクリスト(既存の一覧とは分けた区画)
 import { dateKey, addDays, minuteOfDay, weekday, fmtMin, fmtMinJa, fmtMD, effectiveDay, DAY_JA } from './time.js';
 import { startCategory, catOf, entrySheet, groupedChips } from './ui-today.js';
 import * as log from './log.js';
 import { autoSync } from './sync.js';
 import { FEATURES } from './features.js';
-import { renderShopping, openCount as shoppingOpen } from './ui-shopping.js'; // v0.52・F20: 買い物リスト(リストのタイル → 1 画面はさむ)
+import { renderShopping, openCount as shoppingOpen } from './ui-shopping.js'; // v0.52・F20: 買い物リスト(リストのタイル → 1画面はさむ)
 
 const T = () => store.state.data.tasks;
 const S = () => store.state.data.settings;
@@ -28,7 +28,7 @@ export function fmtH(min) {
   const h = min / 60;
   return `${h >= 10 ? Math.round(h) : Math.round(h * 10) / 10}時間`;
 }
-const fmtDeadline = (key, today) => (!key ? '期限なし' : key === today ? '期限 今日' : key === addDays(today, 1) ? '期限 明日' : `期限${fmtMD(key)}`);
+const fmtDeadline = (key, today) => (!key ? '期限なし' : key === today ? '期限今日' : key === addDays(today, 1) ? '期限明日' : `期限${fmtMD(key)}`);
 
 function saveTask(t) { t.updatedAt = store.nowISO(); T()[t.id] = t; store.save(); autoSync(); }
 const effToday = () => effectiveDay(S(), dateKey(), minuteOfDay()).date;
@@ -63,10 +63,10 @@ function segRow(options, value, onpick) {
 }
 
 /**
- * かんたん追加(v0.17・v0.22・v0.28.1): 名前の1行だけが見え、触ると 種類(メモ / タスク / 習慣 / やりたいこと)と、種類ごとの「札」が出る。Enter か「追加」で保存。
- * 既定は「タスク」(v0.47・ユーザー要望。v0.22〜v0.46 は「メモ」・F5-11): 名前だけで Enter なら 今週が期限のタスク。メモは種類の最後で、名前だけで書き残せる(期限・量・カテゴリは持たない)。
- * v0.28.1(実機 FB ⑥「どれくらい以下がキーボードと被る」): いつまで / 繰り返す / どれくらい / カテゴリ は 1 行の札(いまの値)にし、札をタップしたときだけその選択肢の 1 行が下に出る(他は畳む)。
- * 名前 → 種類 → 札 → 選択肢 の 4 段で、キーボードが出ていても画面の上半分に収まる。札と選択肢を押してもキーボードは閉じない(keepFocus)。
+ * かんたん追加(v0.17・v0.22・v0.28.1): 名前の1行だけが見え、触ると種類(メモ / タスク / 習慣 / やりたいこと)と、種類ごとの「札」が出る。Enterか「追加」で保存。
+ * 既定は「タスク」(v0.47・ユーザー要望。v0.22〜v0.46は「メモ」・F5-11): 名前だけでEnterなら今週が期限のタスク。メモは種類の最後で、名前だけで書き残せる(期限・量・カテゴリは持たない)。
+ * v0.28.1(実機FB ⑥「どれくらい以下がキーボードと被る」): いつまで / 繰り返す / どれくらい / カテゴリは1行の札(いまの値)にし、札をタップしたときだけその選択肢の1行が下に出る(他は畳む)。
+ * 名前 → 種類 → 札 → 選択肢の4段で、キーボードが出ていても画面の上半分に収まる。札と選択肢を押してもキーボードは閉じない(keepFocus)。
  * タスク: いつまで(今日/明日/今週/来週/日付…/なし)・繰り返す(なし/毎週)・どれくらい(時間なし〜8時間)。習慣: 毎日/毎週・1日に(1週間に)。やりたいこと: カテゴリだけ。
  * 「時間なし」=用事(F5-10): 量を持たず、チェックで済ませる(銀行・メール)。既定: タスク・今週・1時間・最初のカテゴリ。
  */
@@ -75,12 +75,12 @@ function quickAdd(today, rerender, preset = null) {
   let type = preset || 'task', when = 'date', sizeMin = 60, cid = defaultCategory(), recur = false, habitRep = 'daily'; // v0.47: 既定はタスク
   const dateIn = el('input.date', { type: 'date', value: whenOptions(today)[2].value, min: today, 'aria-label': '期限の日付', onchange: () => { if (!dateIn.value) dateIn.value = whenOptions(today)[2].value; setWhen('date'); } });
   const timeIn = timeField('', { label: '期限の時刻', emptyLabel: '時刻', allowEmpty: true, onchange: () => refresh() });
-  // v0.60(ユーザー要望「いきなり期限の日付を選びたい。来週などのボタンは使わなかった」): いつまで の札とチップをやめ、期限の行(日付・時刻・なし)をそのまま出す。日付の欄は 1 タップで端末のカレンダーが開く。既定は今週の日曜(名前だけで Enter なら今週が期限)
+  // v0.60(ユーザー要望「いきなり期限の日付を選びたい。来週などのボタンは使わなかった」): いつまでの札とチップをやめ、期限の行(日付・時刻・なし)をそのまま出す。日付の欄は1タップで端末のカレンダーが開く。既定は今週の日曜(名前だけでEnterなら今週が期限)
   const noneBtn = el('button', { type: 'button', class: 'chip sm2', 'aria-pressed': 'false', onclick: () => setWhen(when === 'none' ? 'date' : 'none') }, 'なし');
   const dateRow = el('div.row.field.qwhen', [el('span.label', '期限'), dateIn, timeIn, noneBtn]);
   const setWhen = (w) => { when = w; if (when === 'none') recur = false; noneBtn.classList.toggle('on', when === 'none'); noneBtn.setAttribute('aria-pressed', when === 'none' ? 'true' : 'false'); dateIn.disabled = when === 'none'; timeIn.disabled = when === 'none'; refresh(); };
-  const memoHint = el('p.muted.small.qhint', 'メモは名前だけ。あとでタップして タスク / 習慣 / やりたいこと にできます。');
-  // 札(v0.28.1): key → { pill, valueOf(), build(), show() }。開いている札の選択肢だけを detail に出す
+  const memoHint = el('p.muted.small.qhint', 'メモは名前だけ。あとでタップしてタスク / 習慣 / やりたいことにできます。');
+  // 札(v0.28.1): key → { pill, valueOf(), build(), show() }。開いている札の選択肢だけをdetailに出す
   let open = null;
   const detail = el('div.qdetail', { hidden: true });
   const P = {};
@@ -146,13 +146,13 @@ function quickAdd(today, rerender, preset = null) {
     el('div.row', [name, el('button.btn.primary', { type: 'button', onclick: submit }, '追加')]),
     more,
   ]);
-  keepFocus(card, { selector: '.seg button, button.chip, button.qpill, button.ktab, button.btn.primary' }); // v0.22.1: 種類・札・チップ・追加 を押してもキーボードを閉じない(時計・日付は除く)
+  keepFocus(card, { selector: '.seg button, button.chip, button.qpill, button.ktab, button.btn.primary' }); // v0.22.1: 種類・札・チップ・追加を押してもキーボードを閉じない(時計・日付は除く)
   return card;
 }
 
 /**
  * 期限超過の出口(F5-5): 期限を過ぎて残りがある義務タスクを、1日1回・順に処理するシート。[+1週][残りを半分にして +1週][完了][消す]。
- * 赤を出し続けるのではなく、処理させて赤を消す。用事(時間なし)は残りが無いので [+1週][完了][消す] だけ。
+ * 赤を出し続けるのではなく、処理させて赤を消す。用事(時間なし)は残りが無いので[+1週][完了][消す]だけ。
  */
 export function overdueCheck(ctx, { force = false } = {}) {
   const today = effToday();
@@ -168,10 +168,10 @@ export function overdueCheck(ctx, { force = false } = {}) {
     const left = plan.remainingMin(t, E());
     const plus = (half, days = 7) => { if (!t.noTime) { t.remainingH = Math.max(0.25, Math.round((half ? left / 2 : left) / 15) * 15 / 60); t.remainingSetAt = store.nowISO(); } t.overdueKeep = null; t.deadline = addDays(today, days) + (t.deadline.length >= 16 ? t.deadline.slice(10) : ''); saveTask(t); };
     sheet((close) => [
-      el('h2', `${t.name} は期限(${fmtMD(k)})を過ぎました`),
+      el('h2', `${t.name}は期限(${fmtMD(k)})を過ぎました`),
       !FEATURES.TASK_ESTIMATE ? null : t.noTime ? el('p.muted.small', '用事(時間なし)') : el('p.muted.small', `残り${fmtH(left)}`),
       el('div.col', [
-        el('button.btn.block.primary', { type: 'button', onclick: () => { close(); plus(false, 1); next(i + 1); } }, '+1日(明日まで)'), // v0.60(ユーザー要望): 1 日だけ延ばす(時刻つきなら時刻はそのまま)
+        el('button.btn.block.primary', { type: 'button', onclick: () => { close(); plus(false, 1); next(i + 1); } }, '+1日(明日まで)'), // v0.60(ユーザー要望): 1日だけ延ばす(時刻つきなら時刻はそのまま)
         el('button.btn.block', { type: 'button', onclick: () => { close(); plus(false); next(i + 1); } }, '+1週'),
         t.noTime || !FEATURES.TASK_ESTIMATE ? null : el('button.btn.block', { type: 'button', onclick: () => { close(); plus(true); next(i + 1); } }, '残りを半分にして +1週'),
         el('button.btn.block', { type: 'button', onclick: () => { close(); t.doneAt = store.nowISO(); saveTask(t); next(i + 1); } }, t.recur ? '完了にする(来週の分が出ます)' : '完了にする'),
@@ -193,14 +193,14 @@ export function toggleDone(t, rerender) {
   if (rerender) rerender();
 }
 
-/** 区分(v0.26・F5-13): タスク画面の「リスト」のタイル。タップで 1 画面はさんで開く(‹ で戻る)。preset は先頭の追加欄の種類 */
+/** 区分(v0.26・F5-13): タスク画面の「リスト」のタイル。タップで1画面はさんで開く(‹で戻る)。presetは先頭の追加欄の種類 */
 export const LISTS = Object.freeze([
   { key: 'memo', title: 'メモ', preset: 'memo', empty: '上の欄に書くと、ここに新しい順で並びます。' },
-  { key: 'duties', title: '期限までに', preset: 'task', empty: FEATURES.TASK_ESTIMATE ? '期限のあるタスクで、今日やる分がまだ無いものがここに並びます。' : '期限が 1 週間より先のタスクと、期限の無いタスクがここに並びます。' },
+  { key: 'duties', title: '期限までに', preset: 'task', empty: FEATURES.TASK_ESTIMATE ? '期限のあるタスクで、今日やる分がまだ無いものがここに並びます。' : '期限が1週間より先のタスクと、期限の無いタスクがここに並びます。' },
   { key: 'habits', title: '習慣', preset: 'habit', empty: '毎日・毎週の習慣がここに並びます。' },
   { key: 'wishes', title: 'やりたいこと', preset: 'wish', empty: '時間ができたらやりたいことがここに並びます。' },
   { key: 'done', title: '完了', preset: null, empty: '完了したタスクはまだありません。' },
-  { key: 'shopping', title: '買い物', preset: null, empty: '' }, // v0.52・F20: 画面は ui-shopping(件数=まだ買っていないもの)
+  { key: 'shopping', title: '買い物', preset: null, empty: '' }, // v0.52・F20: 画面はui-shopping(件数=まだ買っていないもの)
 ]);
 
 export function renderTasks(view, ctx, listKey = null) {
@@ -214,23 +214,23 @@ export function renderTasks(view, ctx, listKey = null) {
   const goalOf = Object.fromEntries(gs.map((g) => [g.taskId, g]));
   const overdue = plan.overdueTasks(T(), today, E());
   const overdueIds = new Set(overdue.map((t) => t.id));
-  // v0.44(目安の廃止): 今日が期限 / 1週間以内が期限(今日を除く・今日から 7 日後まで)。目安を使うなら従来どおり goals の deadline / todo
-  // v0.47.2(ユーザー要望): 「今週が期限」(日曜まで)だと週末に近いほど一覧が短くなり、来週の頭の期限が見えなかった → 常に 7 日先まで。「いつまで」の 今週(日曜)は変えない
+  // v0.44(目安の廃止): 今日が期限 / 1週間以内が期限(今日を除く・今日から7日後まで)。目安を使うなら従来どおりgoalsのdeadline / todo
+  // v0.47.2(ユーザー要望): 「今週が期限」(日曜まで)だと週末に近いほど一覧が短くなり、来週の頭の期限が見えなかった → 常に7日先まで。「いつまで」の今週(日曜)は変えない
   const isDuty = (t) => !t.doneAt && t.kind !== 'wish' && t.kind !== 'memo' && !t.repeat && !overdueIds.has(t.id);
-  const weekEnd = addDays(today, 7); // v0.47.2: 1 週間後まで(「いつまで」の 今週 とは別)
-  const in24 = (t) => plan.deadlineKey(t, today) === today || plan.dueIn24h(t, today, nowMin); // v0.82・F5-18(ユーザー要望): 強く出すのは「今日が期限」ではなく「24 時間以内が期限」(明日の この時刻までの 時刻つきも)
+  const weekEnd = addDays(today, 7); // v0.47.2: 1週間後まで(「いつまで」の今週とは別)
+  const in24 = (t) => plan.deadlineKey(t, today) === today || plan.dueIn24h(t, today, nowMin); // v0.82・F5-18(ユーザー要望): 強く出すのは「今日が期限」ではなく「24時間以内が期限」(明日のこの時刻までの時刻つきも)
   const todayList = (FEATURES.TASK_ESTIMATE ? tasks.filter((t) => !t.doneAt && (goalOf[t.id]?.kind === 'deadline' || goalOf[t.id]?.kind === 'todo') && !overdueIds.has(t.id)) : tasks.filter((t) => isDuty(t) && in24(t))).sort(byDeadline);
   const weekList = FEATURES.TASK_ESTIMATE ? [] : tasks.filter((t) => isDuty(t) && !in24(t) && plan.deadlineKey(t, today) > today && plan.deadlineKey(t, today) <= weekEnd).sort(byDeadline);
   const todayIds = new Set([...todayList, ...weekList].map((t) => t.id));
   const memos = tasks.filter((t) => !t.doneAt && t.kind === 'memo').sort((a, b) => ((a.updatedAt || '') < (b.updatedAt || '') ? 1 : -1)); // v0.22: 新しい順
   const duties = tasks.filter((t) => !t.doneAt && t.kind !== 'wish' && t.kind !== 'memo' && !t.repeat && !todayIds.has(t.id) && !overdueIds.has(t.id)).sort(byDeadline);
-  // v0.22: 習慣は まだのもの → 済んだもの、毎日 → 毎週。やりたいことは 長くふれていない順(手つかずが先)
+  // v0.22: 習慣はまだのもの → 済んだもの、毎日 → 毎週。やりたいことは長くふれていない順(手つかずが先)
   const repeats = tasks.filter((t) => !t.doneAt && t.kind !== 'wish' && t.kind !== 'memo' && t.repeat).sort((a, b) => ((goalOf[a.id]?.done ? 1 : 0) - (goalOf[b.id]?.done ? 1 : 0)) || (a.repeat.type === b.repeat.type ? a.name.localeCompare(b.name) : a.repeat.type === 'daily' ? -1 : 1));
   const wishes = tasks.filter((t) => !t.doneAt && t.kind === 'wish').sort((a, b) => ((goalOf[a.id]?.lastDate || '') < (goalOf[b.id]?.lastDate || '') ? -1 : (goalOf[a.id]?.lastDate || '') > (goalOf[b.id]?.lastDate || '') ? 1 : a.name.localeCompare(b.name)));
   const done = tasks.filter((t) => t.doneAt).sort((a, b) => (a.doneAt < b.doneAt ? 1 : -1));
 
   const open = log.openEntry(E());
-  // 行のタップ=編集。右の ▶=いまから記録(記録中なら ■ でホームへ)。用事(時間なし)には ▶ を出さない
+  // 行のタップ=編集。右の ▶=いまから記録(記録中なら■でホームへ)。用事(時間なし)には ▶ を出さない
   const begin = (t) => {
     if (open && open.taskId === t.id) { ctx.go('now'); return; }
     startCategory(t.categoryId || 'other', null, { taskId: t.id, plannedMin: plan.startSpan(goalOf[t.id]) }); // v0.22: 習慣・やりたいことは区切りつき(F5-12)
@@ -265,36 +265,36 @@ export function renderTasks(view, ctx, listKey = null) {
       ? () => { t.checks = plan.toggleCheck(t, today); saveTask(t); toast(plan.isChecked(t, today) ? `${span}は済み(明日もまた出ます)` : '印を外しました'); rerender(); }
       : () => toggleDone(t, rerender);
     const dueKey = !t.doneAt && !t.repeat && t.kind !== 'wish' && t.kind !== 'memo' && t.deadline ? plan.deadlineKey(t, today) : null;
-    const dueCls = dueKey && in24(t) ? ' due-today' : dueKey === addDays(today, 1) ? ' due-tmr' : ''; // v0.47: 今日 > 明日 の順に目立つ(期限切れは .over の赤のまま)
+    const dueCls = dueKey && in24(t) ? ' due-today' : dueKey === addDays(today, 1) ? ' due-tmr' : ''; // v0.47: 今日 > 明日の順に目立つ(期限切れは .overの赤のまま)
     return el('div.trow', { class: `trow${over ? '' : dueCls}` }, [
-      el('button.check', { type: 'button', 'aria-label': habit ? `${t.name} を${checked ? `${span}の済みから外す` : `${span}は済んだことにする`}` : `${t.name} を${t.doneAt ? '未完了に戻す' : '完了にする'}`, class: `check${checked ? ' on' : ''}`, onclick: onCheck }, checked ? '✓' : ''),
-      el('button.tmain', { type: 'button', 'aria-label': `${t.name} を編集`, onclick: () => editSheet(t, today, rerender, ctx) }, [
-        el('span.tname', { class: `tname${t.doneAt ? ' done' : ''}` }, [t.kind === 'memo' ? null : el('i.dot', { style: { background: catOf(t.categoryId).color }, 'aria-hidden': 'true' }), t.name, recording ? el('span.rec-mark', '● 記録中') : null, g?.done && !t.doneAt ? el('span.gok', '✓') : null]),
+      el('button.check', { type: 'button', 'aria-label': habit ? `${t.name}を${checked ? `${span}の済みから外す` : `${span}は済んだことにする`}` : `${t.name}を${t.doneAt ? '未完了に戻す' : '完了にする'}`, class: `check${checked ? ' on' : ''}`, onclick: onCheck }, checked ? '✓' : ''),
+      el('button.tmain', { type: 'button', 'aria-label': `${t.name}を編集`, onclick: () => editSheet(t, today, rerender, ctx) }, [
+        el('span.tname', { class: `tname${t.doneAt ? ' done' : ''}` }, [t.kind === 'memo' ? null : el('i.dot', { style: { background: catOf(t.categoryId).color }, 'aria-hidden': 'true' }), t.name, recording ? el('span.rec-mark', '●記録中') : null, g?.done && !t.doneAt ? el('span.gok', '✓') : null]),
         el('span.tmeta', { class: `tmeta${over ? ' over' : ''}` }, meta.filter(Boolean).join('・')),
       ]),
-      !FEATURES.TASK_START ? null : t.doneAt || t.noTime || t.kind === 'memo' ? el('span.tplay.blank') : el('button.tplay', { type: 'button', class: `tplay${recording ? ' on' : ''}`, 'aria-label': recording ? `${t.name} を記録中(ホームへ)` : `${t.name} をいまから記録`, title: 'いまから記録', onclick: () => begin(t) }, svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, recording ? [svg('rect', { x: 7, y: 7, width: 10, height: 10, rx: 2 })] : [svg('path', { d: 'M8 5.5v13l10-6.5z' })])),
+      !FEATURES.TASK_START ? null : t.doneAt || t.noTime || t.kind === 'memo' ? el('span.tplay.blank') : el('button.tplay', { type: 'button', class: `tplay${recording ? ' on' : ''}`, 'aria-label': recording ? `${t.name}を記録中(ホームへ)` : `${t.name}をいまから記録`, title: 'いまから記録', onclick: () => begin(t) }, svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, recording ? [svg('rect', { x: 7, y: 7, width: 10, height: 10, rx: 2 })] : [svg('path', { d: 'M8 5.5v13l10-6.5z' })])),
     ]);
   };
   const section = (title, list, empty, cls = null) => el('section.group', { class: `group${cls ? ' ' + cls : ''}` }, [el('h2', title), el('div.list', list.length ? list.map(row) : el('p.muted.small.pad', empty))]);
   const groups = { memo: memos, duties, habits: repeats, wishes, done, shopping: [] };
 
-  // v0.26・F5-13: 区分の画面(1 画面はさむ)。‹ でタスクへ。先頭の追加欄はその区分の種類が選ばれている(完了には無い)
+  // v0.26・F5-13: 区分の画面(1画面はさむ)。‹でタスクへ。先頭の追加欄はその区分の種類が選ばれている(完了には無い)
   const list = LISTS.find((l) => l.key === listKey);
   if (list) {
     const items = groups[list.key];
     view.append(...[
-      el('div.today-head', [el('span.head-side', el('button.btn.sm.ghost.back', { type: 'button', onclick: () => ctx.go('tasks') }, '‹ タスク')), el('span.grow'), el('b', list.title), el('span.grow'), el('span.head-side')]),
+      el('div.today-head', [el('span.head-side', el('button.btn.sm.ghost.back', { type: 'button', onclick: () => ctx.go('tasks') }, '‹タスク')), el('span.grow'), el('b', list.title), el('span.grow'), el('span.head-side')]),
       list.preset ? quickAdd(today, rerender, list.preset) : null,
       el('section.group', el('div.list', items.length ? items.slice(0, list.key === 'done' ? 50 : items.length).map(row) : el('p.muted.small.pad', list.empty))),
     ].filter(Boolean));
     return;
   }
 
-  // 画面は 今日の分(期限切れ・今日やる分)だけ。ほかは「リスト」のタイル(件数つき)
+  // 画面は今日の分(期限切れ・今日やる分)だけ。ほかは「リスト」のタイル(件数つき)
   const habitsDone = repeats.filter((t) => goalOf[t.id]?.done).length;
   const nextDuty = duties.find((t) => t.deadline);
   const tile = (l) => {
-    const n = l.key === 'shopping' ? shoppingOpen() : groups[l.key].length; // v0.52: 買い物は まだ買っていないものの数
+    const n = l.key === 'shopping' ? shoppingOpen() : groups[l.key].length; // v0.52: 買い物はまだ買っていないものの数
     const sub = l.key === 'habits' && n ? `今日${habitsDone}/${n}済` : l.key === 'duties' && nextDuty ? `次の期限${fmtMD(nextDuty.deadline.slice(0, 10))}` : null;
     return el('button.ltile', { type: 'button', 'aria-label': `${l.title}(${n}件)を開く`, onclick: () => ctx.go('tasks', l.key) }, [
       el('span.lt-main', [el('span.lt-name', l.title), sub ? el('span.lt-sub', sub) : null]), el('b.lt-n', String(n)), el('span.chev', '›'),
@@ -305,8 +305,8 @@ export function renderTasks(view, ctx, listKey = null) {
     quickAdd(today, rerender),
     overdue.length ? el('section.group', [el('h2', '期限切れ'), el('div.list', overdue.map(row)), el('div.row', { style: { marginTop: '6px' } }, [el('span.grow'), el('button.btn.sm', { type: 'button', onclick: () => overdueCheck(ctx, { force: true }) }, 'まとめて処理')])]) : null,
     FEATURES.TASK_ESTIMATE ? section('今日', todayList, tasks.some((t) => !t.doneAt) ? '期限から逆算して、今日やる分があるものはありません。' : '上の欄に書くと、ここに並びます。種類(タスク / 習慣 / やりたいこと / メモ)はあとからでも変えられます。')
-      : section('24時間以内が期限', todayList, tasks.some((t) => !t.doneAt) ? '24 時間以内が期限のタスクはありません。' : '上の欄に書くと、ここに並びます。種類(タスク / 習慣 / やりたいこと / メモ)はあとからでも変えられます。', 'due-today'), // v0.47: 「今日が期限」・行は強く
-    FEATURES.TASK_ESTIMATE ? null : section('1週間以内が期限', weekList, `1週間以内(${fmtMD(weekEnd)}まで)が期限のタスクはありません。`), // v0.47: 明日が期限の行は row() が .due-tmr を付ける
+      : section('24時間以内が期限', todayList, tasks.some((t) => !t.doneAt) ? '24時間以内が期限のタスクはありません。' : '上の欄に書くと、ここに並びます。種類(タスク / 習慣 / やりたいこと / メモ)はあとからでも変えられます。', 'due-today'), // v0.47: 「今日が期限」・行は強く
+    FEATURES.TASK_ESTIMATE ? null : section('1週間以内が期限', weekList, `1週間以内(${fmtMD(weekEnd)}まで)が期限のタスクはありません。`), // v0.47: 明日が期限の行はrow()が .due-tmrを付ける
     extSection(today, rerender),
     el('section.group', [el('h2', 'リスト'), el('div.ltiles', LISTS.map(tile))]),
   ].filter(Boolean));
@@ -328,7 +328,7 @@ function editSheet(t, today, rerender, ctx) {
   const noTimeIn = el('input', { type: 'checkbox', checked: !!t.noTime });
   const cat = el('select', cats.map((c) => el('option', { value: c.id, selected: c.id === t.categoryId }, c.name)));
   const note = el('input.text', { type: 'text', value: t.note || '', placeholder: 'メモ', maxlength: 300 });
-  const starter = el('input.text', { type: 'text', value: t.starter || '', placeholder: '例: 第 1 章だけ読む', maxlength: 120 }); // v0.106・F32-5: 最初の一歩(一口サイズ)。始めるときに 出る
+  const starter = el('input.text', { type: 'text', value: t.starter || '', placeholder: '例: 第1章だけ読む', maxlength: 120 }); // v0.106・F32-5: 最初の一歩(一口サイズ)。始めるときに出る
   const starterRow = el('label.field.col', [el('span.label', '最初の一歩(一口サイズ)'), starter]);
   const catRow = el('div.row.field', [el('span.label', 'カテゴリ'), cat]);
   const remRow = el('div.row.field', [el('span.label', '残り見積'), remaining, el('span.unit', '時間')]);
@@ -336,13 +336,13 @@ function editSheet(t, today, rerender, ctx) {
   const weeklyRow = el('div.row.field', [el('span.label', '1週間に'), weeklyH, el('span.unit', '時間')]);
   const noTimeRow = el('label.row.field', [noTimeIn, el('span.small', '時間を計らない(用事: チェックで済ませる)')]);
   const rows = {
-    memo: el('p.muted.small', 'メモのまま置いておけます。期限 / 毎日 / 毎週 / やりたい を選ぶと、タスクや習慣になります。'),
+    memo: el('p.muted.small', 'メモのまま置いておけます。期限 / 毎日 / 毎週 / やりたいを選ぶと、タスクや習慣になります。'),
     deadline: el('div.col', [el('div.row.field', [el('span.label', '期限'), deadline, dlTime, el('button.btn.sm.ghost', { type: 'button', onclick: () => { deadline.value = ''; dlTime.set(''); } }, 'なし')]), el('label.row.field', [recurIn, el('span.small', '毎週繰り返す(済んで期限を過ぎたら、翌週の同じ曜日が期限になって戻る)')]), remRow]),
     daily: dailyRow,
     weekly: weeklyRow,
     wish: el('p.muted.small', '目安は持ちません。ふれた記録と最後の日だけを見ます。'),
   };
-  const showKind = () => { for (const k of Object.keys(rows)) rows[k].hidden = k !== kind; noTimeRow.hidden = kind === 'wish' || kind === 'memo' || (kind === 'deadline' && !FEATURES.TASK_ESTIMATE); catRow.hidden = kind === 'memo'; starterRow.hidden = kind === 'memo' || !FEATURES.STAGE; const nt = noTimeIn.checked && kind !== 'wish' && kind !== 'memo'; remRow.hidden = nt || !FEATURES.TASK_ESTIMATE; dailyRow.hidden = kind !== 'daily' || nt; weeklyRow.hidden = kind !== 'weekly' || nt; }; // v0.44: 期限のタスクに 残り見積 と 時間を計らない は出さない
+  const showKind = () => { for (const k of Object.keys(rows)) rows[k].hidden = k !== kind; noTimeRow.hidden = kind === 'wish' || kind === 'memo' || (kind === 'deadline' && !FEATURES.TASK_ESTIMATE); catRow.hidden = kind === 'memo'; starterRow.hidden = kind === 'memo' || !FEATURES.STAGE; const nt = noTimeIn.checked && kind !== 'wish' && kind !== 'memo'; remRow.hidden = nt || !FEATURES.TASK_ESTIMATE; dailyRow.hidden = kind !== 'daily' || nt; weeklyRow.hidden = kind !== 'weekly' || nt; }; // v0.44: 期限のタスクに残り見積と時間を計らないは出さない
   noTimeIn.addEventListener('change', showKind);
   const kindSeg = el('div.seg', [['deadline', '期限'], ['daily', '毎日'], ['weekly', '毎週'], ['wish', 'やりたい'], ['memo', 'メモ']].map(([k, label]) => el('button', { type: 'button', class: k === kind ? 'active' : '', onclick: (e) => { kind = k; kindSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === e.currentTarget)); showKind(); } }, label)));
   showKind();

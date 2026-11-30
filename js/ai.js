@@ -1,11 +1,11 @@
-// merihari ─ ai.js: AI(iOS ショートカット「モデルを使用」)に渡す文を組み立てる純関数(v0.21・F11)。
-// 約束(§2-7/§2-8): アプリ内に AI は無い。文章は端末内のショートカット(Apple Intelligence の端末内モデル)へ URL かクリップボードで渡し、
+// merihari ─ ai.js: AI(iOSショートカット「モデルを使用」)に渡す文を組み立てる純関数(v0.21・F11)。
+// 約束(§2-7/§2-8): アプリ内にAIは無い。文章は端末内のショートカット(Apple Intelligenceの端末内モデル)へURLかクリップボードで渡し、
 // 返事はクリップボードから貼り付ける。端末外に出るかどうかはショートカット側の「モデル」の選択(端末内 / Private Cloud Compute / ChatGPT)で決まり、既定の案内は端末内。
 // 端末内モデルの文脈は入力+出力で4,096トークン(日本語は約1文字1トークン)なので、渡す文は1,800字までに切る。
 import { fmtMinJa, mm, fmtMD } from './time.js';
 
 export const MAX_CHARS = 1800;      // 渡す文の上限(返事の分を残す)
-export const URL_MAX_CHARS = 1500;  // これより長ければ URL ではなくクリップボードで渡す
+export const URL_MAX_CHARS = 1500;  // これより長ければURLではなくクリップボードで渡す
 export const DEFAULT_SHORTCUT = 'メリハリ';
 
 /** 長すぎる文を末尾から切る(行の途中で切らない) */
@@ -17,7 +17,7 @@ export function clip(text, max = MAX_CHARS) {
   return (nl > max * 0.6 ? cut.slice(0, nl) : cut) + '…';
 }
 
-/** ショートカットを開く URL。text が長ければ input=clipboard(呼ぶ側がコピーしておく)。戻り値 { url, viaClipboard } */
+/** ショートカットを開くURL。textが長ければinput=clipboard(呼ぶ側がコピーしておく)。戻り値{ url, viaClipboard } */
 export function shortcutURL(name, text) {
   const nm = encodeURIComponent(name || DEFAULT_SHORTCUT);
   if (text.length > URL_MAX_CHARS) return { url: `shortcuts://run-shortcut?name=${nm}&input=clipboard`, viaClipboard: true };
@@ -25,7 +25,7 @@ export function shortcutURL(name, text) {
 }
 
 const ROLE = 'あなたは時間管理アプリ「メリハリ」の相棒です。責めず、短く(3文まで)、具体的に。数字はこの文の中のものだけを使い、書いていないことは言わない。励ましの決まり文句より、次の一歩を1つ。';
-// 端末内モデルは気持ちの言葉(やる気・つらい など)を含む相談を「応答できません」と断ることがある(安全側の判定)。相談は「作業の進め方」の枠で渡し、気分も調子の言葉にする(v0.21.1)
+// 端末内モデルは気持ちの言葉(やる気・つらいなど)を含む相談を「応答できません」と断ることがある(安全側の判定)。相談は「作業の進め方」の枠で渡し、気分も調子の言葉にする(v0.21.1)
 const MOOD_WORDS = ['', '低め', 'やや低め', 'ふつう', '良い', 'とても良い'];
 export function reframe(q) {
   const t = String(q || '').trim();
@@ -33,7 +33,7 @@ export function reframe(q) {
   return t.replace(/やる気が(出ない|でない|起きない|ない)/g, '手がつかない').replace(/つらい|しんどい|疲れた|だるい/g, '調子が上がらない').replace(/無理|限界/g, 'きつい');
 }
 
-/** アシスタント(F24)の気づきと 解読 / 絵 の進みを材料として足す(v0.60・o.notes = ['時間帯: …'])。6 行まで・1 行 120 字まで。無ければ何も足さない */
+/** アシスタント(F24)の気づきと解読 / 絵の進みを材料として足す(v0.60・o.notes = ['時間帯: …'])。6行まで・1行120字まで。無ければ何も足さない */
 function notesBlock(lines, notes) {
   const xs = (Array.isArray(notes) ? notes : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 6).map((x) => x.trim().slice(0, 120));
   if (xs.length) lines.push('', '【アプリが気づいたこと(記録から)】', ...xs);
@@ -87,8 +87,8 @@ export function summaryText(o) {
 }
 
 /**
- * 相談の文(気軽な会話用)。question はユーザーの入力。
- * o = { question, nowMin, open(記録中 { name, elapsedMin }|null), workMin, goals, gs(plan.goals), near([{ name, deadline }]), mood }
+ * 相談の文(気軽な会話用)。questionはユーザーの入力。
+ * o = { question, nowMin, open(記録中{ name, elapsedMin }|null), workMin, goals, gs(plan.goals), near([{ name, deadline }]), mood }
  */
 export function consultText(o) {
   const lines = [ROLE, ...(o.persona ? [String(o.persona).slice(0, 700)] : []), '', '【いまの状況】']; // persona(v0.62): アシスタントの名前と口調
@@ -104,24 +104,24 @@ export function consultText(o) {
   if (o.near && o.near.length) lines.push(`期限が近いもの: ${o.near.slice(0, 4).map((t) => `${t.name}(${fmtMD(t.deadline)}まで)`).join('・')}`);
   if (o.mood) lines.push(`今日の調子: ${MOOD_WORDS[o.mood] || ''}`);
   notesBlock(lines, o.notes);
-  // v0.76(実機 FB「今日のタスクを聞いても 小説や図録の話が返ってくる」): 聞かれたことに まず答えてもらう。関係のない材料の話は出さない、と はっきり頼む
+  // v0.76(実機FB「今日のタスクを聞いても小説や図録の話が返ってくる」): 聞かれたことにまず答えてもらう。関係のない材料の話は出さない、とはっきり頼む
   const facts = (Array.isArray(o.facts) ? o.facts : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 20).map((x) => x.trim().slice(0, 120));
   if (facts.length) lines.push('', '【アプリのデータ(聞かれたことに関係するもの)】', ...facts);
   lines.push('', '【作業の進め方の相談】', reframe(o.question));
-  lines.push('', '【お願い】', '上の相談に まず答えてください。答えには この文に書いてあることだけを使い、相談と関係のない話題は出さない。3文まで。進め方の相談なら、いま10分でできる作業の一歩を1つ。');
+  lines.push('', '【お願い】', '上の相談にまず答えてください。答えにはこの文に書いてあることだけを使い、相談と関係のない話題は出さない。3文まで。進め方の相談なら、いま10分でできる作業の一歩を1つ。');
   return clip(lines.join('\n'));
 }
 
 /**
  * アプリが調べた答えを、口調だけ変えて言い直してもらう文(v0.76・F24-23)。o = { persona, question, title, lines }。
- * 中身(名前・数・時刻)は アプリの中のデータなので、AI には 変えない・足さない・省かない と頼む
+ * 中身(名前・数・時刻)はアプリの中のデータなので、AIには変えない・足さない・省かないと頼む
  */
 export function rephraseText(o) {
   const body = [o.title, ...(Array.isArray(o.lines) ? o.lines : [])].filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 160));
   const lines = [
-    '時間管理アプリ「メリハリ」の案内役として、下の【答え】を 相手に伝える文に言い直してください。',
+    '時間管理アプリ「メリハリ」の案内役として、下の【答え】を相手に伝える文に言い直してください。',
     ...(o.persona ? [String(o.persona).slice(0, 700)] : []),
-    '【答え】は アプリが記録から調べた 正しい内容です。名前・数・時刻は 1 つも変えず、項目を足さず、省かないでください。変えてよいのは 口調と つなぎの言葉だけです。前置きと締めは 1 文ずつまで。',
+    '【答え】はアプリが記録から調べた正しい内容です。名前・数・時刻は1つも変えず、項目を足さず、省かないでください。変えてよいのは口調とつなぎの言葉だけです。前置きと締めは1文ずつまで。',
     '', '【聞かれたこと】', String(o.question || '').trim().slice(0, 200) || '(なし)',
     '', '【答え】', ...body,
   ];
