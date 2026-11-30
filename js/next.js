@@ -207,3 +207,36 @@ export function suggest(opts) {
   for (const x of out) delete x.i;
   return out;
 }
+
+// ---- v0.107・F2-12: ホームの「はじめる」(実機 FB「開いても ぱっと見で 何を すればいいか 分からない。言葉を 増やさず アイコンで」「英語や 資格の 勉強を 習慣に」)。
+//      開いたら いつも 同じ 場所に 同じ ボタンが あり、1 回 押せば 記録が 始まる。並びは 済んだか どうかで 動かさない(場所で 覚えられるように) ----
+/** 「はじめる」に 並べる 数(このほかは「ほか」から) */
+export const QUICK_MAX = 3;
+/** ボタンの まん中に 出す 1 字(名前の 頭の 字。記号と 空白は とばす)。純関数 */
+export function glyphOf(title) {
+  const cs = Array.from(String(title || '').replace(/^[\s\p{P}\p{S}]+/u, ''));
+  return cs.length ? cs[0] : '・';
+}
+/**
+ * 「はじめる」の 候補(純関数): 時間を 計る 習慣(毎日 → 毎週・名前の順)→ 作業のカテゴリ(★ → この 14 日で 長く 使った順 → 並び)。習慣と 同じ カテゴリは 出さない。
+ * 戻り値 { picks:[{ kind:'habit'|'cat', taskId|null, categoryId, title, glyph, doneMin(今日の分。毎週の 習慣は 今週の分), targetMin|null, done, rate(0〜1) }](max 個まで), more(ほかにも あるか) }
+ */
+export function quickStarts({ date, nowMin, entries = {}, tasks = {}, settings = null, max = QUICK_MAX }) {
+  const all = [], used = new Set();
+  const today = {}, recent = {};
+  for (const e of Object.values(entries || {})) {
+    if (!e || e.deletedAt || typeof e.date !== 'string') continue;
+    const s = hm(e.start), en = e.end == null ? (e.date === date ? Math.max(nowMin, s) : s) : hm(e.end), len = Math.max(0, en - s);
+    if (e.date === date) today[e.categoryId] = (today[e.categoryId] || 0) + len;
+    else if (e.date < date && daysBetween(e.date, date) <= 14) recent[e.categoryId] = (recent[e.categoryId] || 0) + len;
+  }
+  for (const g of goals(tasks, entries, date, nowMin, { chunk: chunkOf(settings) })) {
+    if ((g.kind !== 'daily' && g.kind !== 'weekly') || !tasks[g.taskId] || g.noTime || g.targetMin == null) continue;
+    all.push({ kind: 'habit', taskId: g.taskId, categoryId: g.categoryId, title: g.name, glyph: glyphOf(g.name), doneMin: g.doneMin || 0, targetMin: g.targetMin, done: !!g.done, rate: g.done ? 1 : Math.max(0, Math.min(1, (g.doneMin || 0) / Math.max(1, g.targetMin))) });
+    used.add(g.categoryId);
+  }
+  const wc = workCategories(settings).filter((c) => !used.has(c.id))
+    .sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (recent[b.id] || 0) - (recent[a.id] || 0) || (a.order || 0) - (b.order || 0));
+  for (const c of wc) all.push({ kind: 'cat', taskId: null, categoryId: c.id, title: c.name, glyph: glyphOf(c.name), doneMin: today[c.id] || 0, targetMin: null, done: false, rate: (today[c.id] || 0) > 0 ? 1 : 0 });
+  return { picks: all.slice(0, Math.max(0, max)), more: all.length > max };
+}

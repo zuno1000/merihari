@@ -2345,3 +2345,58 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 .wt-fname{display:flex;flex-direction:column;gap:2px;min-width:0}
 .wt-fname span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wt-fbtns{display:flex;gap:6px}
+/* v0.107・F2-12 / F32-10: ホームを「時間の 帯 → はじめる → 今日やること」に。
+   時間の 帯(.sb-card): 大きい 数字 + 今日の 帯(過ぎた分 = 薄い・予定 = 濃い・出る時刻〜予定 = 斜線・いま = 縦の 印)+ ステージの 印。出る時刻が 近いときだけ 青(.hot)
+   はじめる(.quick-start): 丸い ボタン(.qs-btn = 輪 + 頭の 1 字 + 名前 + 今日の分)。色は 輪の 下地に カテゴリの 色を 薄く 出すだけ(進みは 青) */
+.sb-card{display:flex;flex-direction:column;gap:8px;width:100%;border:0;background:var(--card);color:var(--fg);border-radius:var(--radius);padding:12px 14px 8px;margin:0 0 12px;font:inherit;text-align:left;cursor:pointer}
+.sb-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.sb-big{font-size:22px;line-height:1.2;white-space:nowrap}
+.sb-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-track{position:relative;height:14px;border-radius:7px;background:var(--accent-bg);overflow:hidden}
+.sb-track i{position:absolute;top:0;bottom:0;display:block}
+.sb-past{left:0;background:var(--bg);opacity:.85}
+.sb-blk.busy{background:var(--muted)}
+.sb-blk.lead{background:repeating-linear-gradient(135deg,var(--muted) 0 2px,transparent 2px 5px)}
+.sb-sep{width:1px;background:var(--card)}
+.sb-now{width:3px;margin-left:-1px;background:var(--accent);border-radius:2px}
+.sb-marks{position:relative;height:22px}
+.sb-mark{position:absolute;top:0;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--muted);opacity:.6}
+.sb-mark.now{color:var(--accent);opacity:1}
+.sb-mark.past{opacity:.35}
+.sb-ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sb-boss{min-width:18px;height:18px;border-radius:9px;background:var(--bg);color:var(--fg);font-size:11px;font-weight:700;line-height:18px;text-align:center;padding:0 3px}
+.sb-boss.done{background:var(--accent);color:var(--on-accent)}
+.sb-card.hot{background:var(--accent);color:var(--on-accent)}
+.sb-card.hot .sb-sub,.sb-card.hot .sb-mark,.sb-card.hot .sb-mark.now{color:var(--on-accent)}
+.sb-card.hot .sb-track{background:color-mix(in srgb,var(--on-accent) 30%,transparent)}
+.sb-card.hot .sb-now{background:var(--on-accent)}
+.sb-card.hot .sb-blk.busy{background:var(--on-accent)}
+.sb-card.hot .sb-blk.lead{background:repeating-linear-gradient(135deg,var(--on-accent) 0 2px,transparent 2px 5px)}
+.sb-card.hot .sb-past{background:color-mix(in srgb,var(--accent) 60%,transparent)}
+.quick-start{margin-bottom:12px}
+.qs-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.qs-head h2{margin-bottom:6px}
+.qs-timer{display:inline-flex;align-items:center;gap:4px;min-height:36px;border:1px solid var(--line);border-radius:18px;background:none;color:var(--muted);font:inherit;font-size:12px;padding:0 10px;margin-bottom:4px;cursor:pointer}
+.qs-timer.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.qs-tico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.qs-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--card);border-radius:var(--radius);padding:12px 6px 8px}
+.qs-btn{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;border:0;background:none;color:var(--fg);font:inherit;padding:0;cursor:pointer}
+.qs-btn:active .qs-ring{transform:scale(.94)}
+.qs-ring{position:relative;width:64px;height:64px;display:block;transition:transform .12s}
+.qs-ring svg:first-child{position:absolute;inset:0;width:64px;height:64px}
+.qs-track{fill:var(--bg);stroke-width:5;stroke-opacity:.55}
+.qs-arc{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round}
+.qs-g{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;line-height:1}
+.qs-btn.done .qs-g{color:var(--accent)}
+.qs-plus{position:absolute;inset:20px;width:24px;height:24px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.qs-btn.more .qs-track{stroke:var(--line);stroke-opacity:1;stroke-dasharray:3 4}
+.qs-n{max-width:100%;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.qs-btn.more .qs-n{color:var(--muted);font-weight:400}
+.qs-s{min-height:14px;font-size:11px;color:var(--muted);white-space:nowrap}
+.fx-add{width:100%;min-height:40px;border:1px dashed var(--line);border-radius:10px;background:none;color:var(--fg);font:inherit;font-size:16px;padding:6px 12px}
+.fx-add::placeholder{color:var(--muted)}
+.fx-add:focus{border-style:solid;border-color:var(--accent);outline:none}
+@media (prefers-color-scheme:dark){.sb-card,.qs-row{border:1px solid var(--line)}}
+/* v0.107・F33: YouTube の サムネイル(.th-img) */
+.th-img{display:block;width:100%;height:auto;border-radius:10px;background:var(--bg)}
+.th-status{margin:0;text-align:center}

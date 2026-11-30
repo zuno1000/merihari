@@ -1,8 +1,8 @@
 // merihari ─ ui-stage.js: 予定のある日に 時間を つぶさない(v0.106・F32・FEATURES.STAGE)の 画面。計算は stage.js(純関数)。
-// 入口: stageRow(ホームの「今日やること」の 1 行)→ stageSheet(次の予定と 出る時刻・今日の 3 ステージと ボス・ひと呼吸)/ stageTopic(アシスタントの話題)/
+// 入口: stageBar(ホームの いちばん上の 時間の 帯・v0.107。v0.106 は「今日やること」の 1 行 stageRow)→ stageSheet(次の予定と 出る時刻・今日の 3 ステージと ボス・ひと呼吸)/ stageTopic(アシスタントの話題)/
 //       resumeHint・saveField(記録を 終えるときの セーブと、始めるときの「前回のセーブ」)/ sectionStage・stageSummary(設定)。ホームに タイルは 足さない。
 // 置き場所: 設定は settings.stage(同期)。その日の ボス・予定ごとの 準備と移動・預けた 印は local.stage(端末だけ・日付が 替わると 空に)。セーブの文は 記録(entry.save)に 付く。
-import { el, sheet, toast } from './ui.js';
+import { el, sheet, toast, svg } from './ui.js';
 import * as store from './store.js';
 import * as stage from './stage.js';
 import * as plan from './plan.js';
@@ -68,25 +68,42 @@ export function saveField() {
   return { node: el('div.col.sg-save', [el('h3.help-h', '次はここから(セーブ)'), input, el('p.muted.small', '途中で 終わるときは、続きを 1 行 残しておくと、次に 始めるときに 出ます。書かなくても かまいません。')]), value: () => stage.cleanSave(input.value) };
 }
 
+/** ステージの 印(朝 = 日の出 / 昼 = 太陽 / 夜 = 月)。文字の 代わりに 見せる */
+const STAGE_ICON = {
+  am: () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'sb-ico' }, [svg('path', { d: 'M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 5v3M4.6 9.6l2 2M19.4 9.6l-2 2' })]),
+  pm: () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'sb-ico' }, [svg('circle', { cx: 12, cy: 12, r: 4 }), svg('path', { d: 'M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8' })]),
+  night: () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'sb-ico' }, [svg('path', { d: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z' })]),
+};
 /**
- * ホームの「今日やること」の 1 行(F32-1): 次の予定が 6 時間以内なら「13:00 の予定まで / 使える 2時間10分・12:20 に出る」(出る時刻が 近ければ 青)、
- * そうでなければ「昼のステージ / ボス: ◯◯」。押すと stageSheet。止めていれば null
+ * ホームの いちばん上の 時間の 帯(v0.107・F32-10。v0.106 の「今日やること」の 1 行 = stageRow を 置き換えた。実機 FB「ぱっと 目に つかない・言葉でなく 見た目で」):
+ * 大きい 数字(使える時間 / 出る時刻 / ステージの 残り)+ 今日の 帯(過ぎた分は 薄く・予定は 濃く・出る時刻〜予定は 斜線・いまの 位置に 印)+ ステージの 印(朝 / 昼 / 夜。ボスが あれば 頭の 1 字)。
+ * 出る時刻の 10 分前から 青。押すと stageSheet。止めていれば null
  */
-export function stageRow(rerender) {
+export function stageBar(rerender) {
   if (!stageOn()) return null;
-  const v = view(), a = v.a;
-  let label = '', val = '', hot = false;
-  if (a && a.state !== 'in' && (a.state !== 'free' || a.freeMin <= stage.NEAR_MIN)) {
-    if (a.state === 'free') { label = `${clock(a.anchor.start)} の予定まで`; val = `使える ${fmtMin(a.freeMin)}・${clock(a.leaveAt)} に出る`; }
-    else { label = a.state === 'soon' ? 'そろそろ出る時刻' : '出る時刻です'; val = `${clock(a.leaveAt)} に出る・予定は ${clock(a.anchor.start)}`; hot = true; }
-  } else {
-    const cur = stage.currentStage(v.stages);
-    if (!cur) return null;
-    const b = v.dd.boss[cur.id];
-    label = a && a.state === 'in' ? `予定の時間(〜${clock(a.anchor.end)})` : cur.state === 'now' ? `${cur.name}のステージ` : `次は${cur.name}のステージ`;
-    val = b ? `ボス: ${bossName(b)}${bossDone(v, cur).done ? ' ✓' : ''}` : cur.state === 'now' ? `あと ${fmtMin(cur.leftMin)}・ボスを決める` : `${clock(cur.from)} から・ボスを決める`;
-  }
-  return el('button.fx-stage', { type: 'button', class: `fx-stage${hot ? ' hot' : ''}`, 'aria-label': `${label}。${val}(今日のステージを開く)`, onclick: () => stageSheet(rerender) }, [el('span.fx-sl', label), el('span.fx-sv', val), el('span.fx-sc', { 'aria-hidden': 'true' }, '›')]);
+  const v = view(), a = v.a, bar = stage.barOf({ stages: v.stages, anchors: v.anchors, nowMin: v.n.min });
+  if (!bar) return null;
+  const cur = stage.currentStage(v.stages);
+  let big = '', sub = '', hot = false;
+  if (a && a.state === 'in') { big = '予定の時間'; sub = `〜${clock(a.anchor.end)}`; }
+  else if (a && (a.state === 'soon' || a.state === 'leave')) { big = `出る時刻 ${clock(a.leaveAt)}`; sub = `予定は ${clock(a.anchor.start)}`; hot = true; }
+  else if (a && a.freeMin <= stage.NEAR_MIN) { big = `使える ${fmtMin(a.freeMin)}`; sub = `${clock(a.leaveAt)} に出る → ${clock(a.anchor.start)}`; }
+  else if (cur) { big = cur.state === 'now' ? `あと ${fmtMin(cur.leftMin)}` : `${clock(cur.from)} から`; sub = `${cur.name}のステージ`; }
+  else return null;
+  const pct = (x) => `${x}%`;
+  const track = el('div.sb-track', { 'aria-hidden': 'true' }, [
+    el('i.sb-past', { style: { width: pct(bar.now) } }),
+    ...bar.blocks.map((b) => el('i', { class: `sb-blk ${b.kind}`, style: { left: pct(b.l), width: pct(b.w) } })),
+    ...bar.marks.slice(1).map((m) => el('i.sb-sep', { style: { left: pct(m.l) } })),
+    bar.now > 0 && bar.now < 100 ? el('i.sb-now', { style: { left: pct(bar.now) } }) : null,
+  ].filter(Boolean));
+  const marks = el('div.sb-marks', { 'aria-hidden': 'true' }, bar.marks.map((m) => {
+    const st = v.stages.find((x) => x.id === m.id), b = v.dd.boss[m.id] || null, done = b && st ? bossDone(v, st).done : false;
+    return el('span', { class: `sb-mark ${m.state}`, style: { left: pct(m.l), width: pct(m.w) } }, [STAGE_ICON[m.id](), b ? el('span', { class: `sb-boss${done ? ' done' : ''}` }, done ? '✓' : next.glyphOf(bossName(b))) : null].filter(Boolean));
+  }));
+  return el('button.sb-card', { type: 'button', class: `sb-card${hot ? ' hot' : ''}`, 'aria-label': `${big}。${sub}(今日のステージを開く)`, onclick: () => stageSheet(rerender) }, [
+    el('span.sb-top', [el('b.sb-big', big), el('span.sb-sub', sub)]), track, marks,
+  ]);
 }
 
 /** ひと呼吸(F32-6): 息を 2 回 吸って ゆっくり 吐く を 3 回(約 30 秒)。文字は textContent だけを 替える */

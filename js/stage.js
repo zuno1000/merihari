@@ -202,3 +202,21 @@ export function topic({ anchors = [], stages = [], nowMin = 0, open = false, las
 export function notifyLine(ymd, hmStr, anchor) {
   return `${ymd} ${hmStr}|メリハリ: 出る時刻です(${mm(anchor.start % 1440)} ${anchor.name})。続きは ひとこと セーブして`;
 }
+
+/**
+ * ホームの 時間の 帯(v0.107・F32-10)の 形(純関数): 今日の ステージ ぜんぶを 0〜100 の 横幅に。
+ * 戻り値 { from, to, now(0〜100), blocks:[{ l, w, kind:'lead'|'busy' }](出る時刻〜始まり = lead / 予定の 最中 = busy), marks:[{ id, name, l, w, state }] } | null(ステージが 無い)
+ */
+export function barOf({ stages = [], anchors = [], nowMin = 0 } = {}) {
+  const st = Array.isArray(stages) ? stages : [];
+  if (!st.length) return null;
+  const from = st[0].from, to = st[st.length - 1].to, span = Math.max(1, to - from);
+  const pc = (m) => Math.round(((Math.max(from, Math.min(to, m)) - from) / span) * 1000) / 10;
+  const blocks = [];
+  for (const a of Array.isArray(anchors) ? anchors : []) {
+    if (a.end <= from || a.leaveAt >= to) continue;
+    if (a.start > a.leaveAt && pc(a.start) > pc(a.leaveAt)) blocks.push({ l: pc(a.leaveAt), w: Math.round((pc(a.start) - pc(a.leaveAt)) * 10) / 10, kind: 'lead' });
+    if (pc(a.end) > pc(a.start)) blocks.push({ l: pc(a.start), w: Math.round((pc(a.end) - pc(a.start)) * 10) / 10, kind: 'busy' });
+  }
+  return { from, to, now: pc(nowMin), blocks, marks: st.map((s) => ({ id: s.id, name: s.name, l: pc(s.from), w: Math.round((pc(s.to) - pc(s.from)) * 10) / 10, state: s.state })) };
+}
