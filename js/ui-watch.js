@@ -50,13 +50,13 @@ const picFailed = new Set(); // この起動のあいだ、取れなかった絵
  * お気に入りの絵をDriveにそろえる: 要らなくなった絵を消し、まだ置いていない絵をmax枚まで足す。変わったら控え(settings.watch.pics)を保存して同期する(受け渡しファイルに載る)。
  * 戻り値{ added, dropped, left(まだ置いていない枚数) } | null(使っていない・ほかで動いている)。同期の終わり(main.jsがsync.hooks.afterSyncに登録)と、画面の「いま送る」から呼ぶ
  */
-export async function syncWatchPics({ interactive = false, max = 3 } = {}) {
+export async function syncWatchPics({ interactive = false, max = 3, reshuffle = false } = {}) { // reshuffle(v0.113・F31-9): 3日を待たずに、いますぐ組をえらび直す
   const c0 = C();
   if (!FEATURES.WATCH || !c0.enabled || !c0.key || c0.mode !== 'gallery' || picBusy || !isConnected()) return null;
   picBusy = true;
   let added = 0, dropped = 0;
   try {
-    const pn = poolNow(), plan = watch.picPlan(pn.list, c0.pics);
+    const pn = reshuffle ? watch.picPool(allFavs(), null, todayKey()) : poolNow(), plan = watch.picPlan(pn.list, c0.pics);
     const pics = { ...c0.pics };
     for (const k of plan.drop) { try { if ((await writeWatchFile(watch.picFile(k), null, { interactive })) === 'ok') { delete pics[k]; dropped++; } } catch (e) { console.warn('watch pic drop', e); } }
     for (const w of plan.add.filter((x) => !picFailed.has(x.key)).slice(0, max)) {
@@ -69,7 +69,7 @@ export async function syncWatchPics({ interactive = false, max = 3 } = {}) {
         added++;
       } catch (e) { picFailed.add(w.key); console.warn('watch pic', e); }
     }
-    if (added || dropped || pn.changed) { S().watch = watch.normalizeWatch({ ...C(), pics, pool: pn.pool }); store.touchSettings(); autoSync(); }
+    if (added || dropped || pn.changed || reshuffle) { S().watch = watch.normalizeWatch({ ...C(), pics, pool: pn.pool }); store.touchSettings(); autoSync(); }
     return { added, dropped, left: watch.picPlan(pn.list, pics).add.filter((x) => !picFailed.has(x.key)).length };
   } finally { picBusy = false; }
 }
@@ -80,23 +80,26 @@ export function watchPicsBox(rerender) {
   const setMode = (mode) => { S().watch = watch.normalizeWatch({ ...C(), mode }); store.touchSettings(); autoSync(); rerender(); };
   const total = allFavs().length, cur = c.pool ? watch.picPool(allFavs(), c.pool, todayKey(), () => 0.5) : null; // 見るだけ(えらび直しはsyncWatchPicsがする)
   const plan = watch.picPlan(cur && !cur.changed ? cur.list : [], c.pics), sent = plan.want.length - plan.add.length, due = !cur || cur.changed;
-  const sendNow = async (btn) => {
+  const sendNow = async (btn, reshuffle = false) => {
     if (!isConnected()) { toast('先に設定 › Googleに接続して同期するでつないでください'); return; }
     btn.disabled = true;
     try {
-      for (let i = 0; i < watch.PIC_MAX; i++) { const r = await syncWatchPics({ interactive: true, max: 3 }); if (!r) break; btn.textContent = `送っています…あと${r.left}枚`; if (!r.left || !r.added) break; }
-      toast('端末に出す絵をそろえました。端末は次の同期で受け取ります');
+      for (let i = 0; i < watch.PIC_MAX; i++) { const r = await syncWatchPics({ interactive: true, max: 3, reshuffle: reshuffle && i === 0 }); if (!r) break; btn.textContent = `送っています…あと${r.left}枚`; if (!r.left || !r.added) break; }
+      toast(reshuffle ? '絵をえらび直しました。端末は次の同期で受け取ります' : '端末に出す絵をそろえました。端末は次の同期で受け取ります');
     } catch (e) { toast(`送れませんでした: ${e && e.message ? e.message : e}`); }
     rerender();
   };
   const seg = el('div.seg', { role: 'group', 'aria-label': '端末のホームに出すもの' }, [['face', 'アシスタント'], ['gallery', 'お気に入りの絵']].map(([k, t]) => el('button', { type: 'button', class: c.mode === k ? 'active' : '', 'aria-pressed': c.mode === k ? 'true' : 'false', onclick: () => { if (c.mode !== k) setMode(k); } }, t)));
   const send = el('button.btn.sm', { type: 'button' }, 'いま送る');
   send.addEventListener('click', () => sendNow(send));
+  const again = el('button.btn.sm.ghost', { type: 'button' }, 'いまえらび直す'); // v0.113・F31-9: 自動(3日ごと)とは別に、好きなときに組を入れ替える
+  again.addEventListener('click', () => sendNow(again, true));
   return el('div.col.wt-pics', [
     el('h3.help-h', '端末のホームに出すもの'),
     seg,
     c.mode === 'gallery' ? el('p.muted.small', `★を付けた絵ぜんたいから、${watch.PIC_ROTATE_DAYS}日ごとにランダムに${watch.PIC_MAX}枚をえらんで端末に渡します(えらび直すのは、その日にメリハリを開いて同期したときです)。端末は毎朝の同期で、その中からまだ出していない${watch.PICS_PER_DAY}枚をえらび、起こすたびに次の絵を出します。セリフは出ません。`) : el('p.muted.small', 'アシスタントの絵を出します(さわるとセリフ)。絵は下の「端末のアシスタントの絵」で替えられます。'),
     c.mode === 'gallery' ? el('div.row', [el('span.grow.muted.small', !total ? 'まだ★がありません(コレクションで★を付けます)' : due ? `★${total}枚。次の同期で${Math.min(total, watch.PIC_MAX)}枚をえらびます` : `★${total}枚のうち${plan.want.length}枚の組(${c.pool.at.slice(5).replace('-', '/')}から)・${sent}枚を送ってあります`), total && (due || plan.add.length || plan.drop.length) ? send : null].filter(Boolean)) : null,
+    c.mode === 'gallery' && total ? el('div.row', [el('span.grow.muted.small', '3日を待たずに、いますぐ別の絵にしたいときに。'), again]) : null,
   ].filter(Boolean));
 }
 
