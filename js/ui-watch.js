@@ -21,10 +21,10 @@ const faceId = (name) => `watch:face:${name}`;
 const FROM_MOOD = Object.freeze({ normal: 'base', happy: 'happy', surprise: 'worry', sleepy: 'night' });
 
 /** 画像を端末の画面の大きさ(466×466)のJPEGに: まん中を正方形に切り抜く。大きすぎれば画質を下げる。Blobを返す */
-async function faceBlob(src) {
+async function faceBlob(src, crop = null) {
   let bmp;
   try { bmp = await createImageBitmap(src, { imageOrientation: 'from-image' }); } catch { bmp = await createImageBitmap(src); }
-  const { sx, sy, side } = watch.faceCrop(bmp.width, bmp.height);
+  const { sx, sy, side } = watch.faceCrop(bmp.width, bmp.height, crop ? crop.x : 0.5, crop ? crop.y : 0.5);
   const canvas = document.createElement('canvas'); canvas.width = watch.FACE_SIZE; canvas.height = watch.FACE_SIZE;
   const g = canvas.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0, 0, watch.FACE_SIZE, watch.FACE_SIZE); // 透けたPNGは黒い地に(端末の画面の地)
@@ -59,9 +59,9 @@ export async function syncWatchPics({ interactive = false, max = 3 } = {}) {
       try {
         const r = await fetch(picSrc(w.fav), { referrerPolicy: 'no-referrer' });
         if (!r.ok) throw new Error(String(r.status));
-        const blob = await faceBlob(await r.blob()), u8 = new Uint8Array(await blob.arrayBuffer());
+        const blob = await faceBlob(await r.blob(), w.fav.crop), u8 = new Uint8Array(await blob.arrayBuffer());
         if ((await writeWatchFile(watch.picFile(w.key), await watch.sealBytes(u8, c0.key), { interactive })) !== 'ok') break;
-        pics[w.key] = { at: store.nowISO(), size: u8.length, sig: watch.bytesSig(u8) };
+        pics[w.key] = { at: store.nowISO(), size: u8.length, sig: watch.bytesSig(u8), ...(watch.cropMark(w.fav.crop) ? { c: watch.cropMark(w.fav.crop) } : {}) };
         added++;
       } catch (e) { picFailed.add(w.key); console.warn('watch pic', e); }
     }
@@ -69,7 +69,7 @@ export async function syncWatchPics({ interactive = false, max = 3 } = {}) {
     return { added, dropped, left: watch.picPlan(favs(), pics).add.filter((x) => !picFailed.has(x.key)).length };
   } finally { picBusy = false; }
 }
-/** 端末のホームの方式の切り替えと、お気に入りの絵の様子(設定 › 端末(merihari-watch)とコレクションのシートの両方に出す)。端末を使っていなければnull */
+/** 端末のホームの方式の切り替えと、お気に入りの絵の様子(設定 › 端末(merihari-watch)だけに出す。v0.109はコレクションのシートにも出していた)。端末を使っていなければnull */
 export function watchPicsBox(rerender) {
   const c = C();
   if (!FEATURES.WATCH || !c.enabled || !c.key) return null;

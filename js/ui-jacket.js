@@ -71,7 +71,7 @@ export function jacketTile() {
 }
 
 /** ジャケットの画面(画面ぜんたい)。opts.opener / navはプローブ用 */
-export function jacketScreen({ opener = null, nav = null } = {}) {
+export function jacketScreen({ opener = null, nav = null, onClose = null } = {}) { // onClose(v0.110): 閉じたあとに呼ぶ(コレクションの画面へ戻って描き直す)
   let st = jacket.normalizeHist(store.state.local.jacket);
   let queue = [], busy = false, mode = 'play', results = null, lastTerm = '';
   let blob = null, blobFor = null;
@@ -338,7 +338,7 @@ export function jacketScreen({ opener = null, nav = null } = {}) {
     catch { results = null; clear(grid).append(el('p.jk-note', '探せませんでした(電波を確かめてください)。')); }
   }
 
-  close = sheet(() => [bg, head, body], null, { cls: 'jk-page', full: true });
+  close = sheet(() => [bg, head, body], onClose, { cls: 'jk-page', full: true });
   setMode('play');
   if (cur()) paint(); else { paint(); step(1); }
   return close;

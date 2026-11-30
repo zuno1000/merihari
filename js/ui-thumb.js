@@ -18,7 +18,7 @@ export function thumbTile() {
 }
 
 /** 動画のURLを貼る → いちばん大きいサムネイル(1280×720 → 640×480 → 480×360の順にあるもの)→ 保存 / 開く */
-export function thumbSheet() {
+export function thumbSheet({ onClose = null } = {}) { // onClose(v0.110): 閉じたあとに呼ぶ(コレクションの画面へ戻る)
   let cur = null, token = 0; // cur = { id, url, w, h }
   const input = el('input.text', { type: 'url', inputmode: 'url', placeholder: 'YouTubeのURL', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, 'aria-label': 'YouTubeの動画のURL' });
   const img = el('img.th-img', { alt: '', hidden: true, referrerpolicy: 'no-referrer' });
@@ -91,5 +91,5 @@ export function thumbSheet() {
     img, status,
     el('div.row', [favBtn, openBtn, saveBtn]),
     el('p.muted.small', '画像はYouTubeの公開の置き場(i.ytimg.com)から取ります。鍵や登録は要りません。iPhoneでは「保存」→ 共有の画面の「画像を保存」。サムネイルの権利は動画の持ち主にあります。'),
-  ]);
+  ], onClose);
 }

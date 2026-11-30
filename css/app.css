@@ -2433,3 +2433,21 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 .co-cell img{width:100%;height:100%;object-fit:cover;display:block}
 .co-star{position:absolute;right:0;bottom:0;width:36px;height:36px;border:0;background:rgba(0,0,0,.45);color:#ffd257;font-size:16px;border-radius:8px 0 0 0;cursor:pointer}
 .wt-pics{border-top:1px solid var(--line);padding-top:10px;gap:8px}
+/* v0.110・F34-3: コレクションを画面ぜんたいに(ジャケットの画面 .jk-page の作りに合わせて暗い地)。升目は3列。絵を押すと動画へ・右下の★で外す(閉じるまでは薄く残る)・左下は切り抜く位置 */
+.co-body{position:relative;z-index:1;display:flex;flex-direction:column;gap:12px;overflow-y:auto;min-height:0;flex:1 1 auto;padding-bottom:16px}
+.jk-page .co-open{display:flex;gap:8px}
+.co-go{flex:1 1 0;min-height:44px}
+.co-h{margin:4px 0 0;font-size:14px;font-weight:600;color:rgba(255,255,255,.85)}
+.co-note{margin:0;font-size:13px;line-height:1.6;color:rgba(255,255,255,.7)}
+.jk-page .co-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.co-cell.off{opacity:.38}
+.co-img{display:block;width:100%;height:100%;border:0;padding:0;background:none;cursor:pointer}
+.co-btn{position:absolute;bottom:0;width:40px;height:40px;border:0;background:rgba(0,0,0,.5);color:#ffd257;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.co-btn.r{right:0;border-radius:10px 0 0 0}
+.co-btn.l{left:0;border-radius:0 10px 0 0;color:#fff}
+.co-ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.co-crop{position:relative;width:min(260px,70vw);aspect-ratio:1;margin:0 auto;border-radius:12px;overflow:hidden;background:#000}
+.co-crop img{width:100%;height:100%;object-fit:cover;display:block}
+.co-crop i{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 200px rgba(0,0,0,.55);pointer-events:none}
+.co-sl{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:10px;font-size:13px;min-height:40px}
+.co-sl input{width:100%}

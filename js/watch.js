@@ -50,7 +50,7 @@ export function normalizeWatch(raw) {
   const pics = {};
   if (key && isObj(o.pics)) for (const k of Object.keys(o.pics).filter((x) => PICKEY_RE.test(x)).sort().slice(0, PIC_MAX)) {
     const f = o.pics[k];
-    if (isObj(f) && typeof f.sig === 'string' && SIG_RE.test(f.sig) && Number.isFinite(f.size) && f.size > 0 && f.size <= FACE_MAX_BYTES) pics[k] = { at: typeof f.at === 'string' ? f.at.slice(0, 40) : '', size: Math.round(f.size), sig: f.sig };
+    if (isObj(f) && typeof f.sig === 'string' && SIG_RE.test(f.sig) && Number.isFinite(f.size) && f.size > 0 && f.size <= FACE_MAX_BYTES) pics[k] = { at: typeof f.at === 'string' ? f.at.slice(0, 40) : '', size: Math.round(f.size), sig: f.sig, ...(typeof f.c === 'string' && /^\d{1,3},\d{1,3}$/.test(f.c) ? { c: f.c } : {}) };
   }
   return { enabled: o.enabled === true, key, faces, mode: o.mode === 'gallery' ? 'gallery' : 'face', pics };
 }
@@ -62,7 +62,7 @@ export function picPlan(favs, pics, max = PIC_MAX) {
   const want = [], seen = new Set();
   for (const f of Array.isArray(favs) ? favs : []) { if (!isObj(f) || !f.id) continue; const key = picKey(f.id); if (seen.has(key)) continue; seen.add(key); want.push({ key, fav: f }); if (want.length >= max) break; }
   const have = isObj(pics) ? pics : {};
-  return { want, add: want.filter((w) => !have[w.key]), drop: Object.keys(have).filter((k) => !seen.has(k)).sort() };
+  return { want, add: want.filter((w) => !have[w.key] || (have[w.key].c || '') !== cropMark(w.fav.crop)), drop: Object.keys(have).filter((k) => !seen.has(k)).sort() };
 }
 /** バイト列の指紋(純関数・「長さ:FNV-1aの16進8字」)。絵が替わったかを端末が見分ける */
 export function bytesSig(u8) {
@@ -71,10 +71,13 @@ export function bytesSig(u8) {
   return `${u8.length}:${h.toString(16).padStart(8, '0')}`;
 }
 /** 絵を切り抜く範囲(純関数): w×hの画像のまん中から正方形を取る。{ sx, sy, side } */
-export function faceCrop(w, h) {
+export function faceCrop(w, h, x = 0.5, y = 0.5) { // x・y(v0.110): 切り抜く位置(0〜1。まん中は0.5)
   const side = Math.max(1, Math.min(Math.round(+w) || 1, Math.round(+h) || 1));
-  return { sx: Math.max(0, Math.round(((+w || side) - side) / 2)), sy: Math.max(0, Math.round(((+h || side) - side) / 2)), side };
+  const at = (v) => (Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : 0.5);
+  return { sx: Math.max(0, Math.round(((+w || side) - side) * at(x))), sy: Math.max(0, Math.round(((+h || side) - side) * at(y))), side };
 }
+/** 切り抜きの位置の印(控えに残して、位置を変えたら絵を作り直す)。まん中は''。純関数 */
+export const cropMark = (c) => (isObj(c) && Number.isFinite(c.x) && Number.isFinite(c.y) && !(c.x === 0.5 && c.y === 0.5) ? `${Math.round(c.x * 100)},${Math.round(c.y * 100)}` : '');
 const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, '0')).join('');
 const unhex = (s) => Uint8Array.from(s.match(/../g), (h) => parseInt(h, 16));
 /** 端末だけの鍵を作る(乱数32バイト → 16進64字) */

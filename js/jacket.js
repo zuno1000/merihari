@@ -115,12 +115,18 @@ export function favRecord(it, nowISO) {
   const x = normalizeItem(it);
   return x ? { ...x, at: String(nowISO || '').slice(0, 40), updatedAt: String(nowISO || '').slice(0, 40), deletedAt: null } : null;
 }
+/** 切り抜きの位置(v0.110・F34-4): { x, y }(0〜1。まん中は0.5)。形が違う・まん中のときはnull。純関数 */
+export function normCrop(c) {
+  if (!isObj(c) || !Number.isFinite(c.x) || !Number.isFinite(c.y)) return null;
+  const x = Math.round(Math.max(0, Math.min(1, c.x)) * 100) / 100, y = Math.round(Math.max(0, Math.min(1, c.y)) * 100) / 100;
+  return x === 0.5 && y === 0.5 ? null : { x, y };
+}
 /** お気に入りか(純関数): map = data.jacket */
 export const isFav = (map, id) => { const r = map && Object.hasOwn(map, id) ? map[id] : null; return !!r && typeof r === 'object' && !r.deletedAt; };
 /** お気に入りの一覧(純関数): 外していないものを付けた時刻の新しい順に(同じならidの順)。壊れた1件は飛ばす */
 export function favList(map, kind = 'album') { // kind: 'album'(ジャケットだけ・これまでどおり)/ 'yt'(サムネイルだけ)/ 'all'
   const out = [];
-  for (const r of Object.values(map && typeof map === 'object' ? map : {})) { if (!r || typeof r !== 'object' || r.deletedAt) continue; const x = normalizeItem(r); if (x) out.push({ ...x, at: typeof r.at === 'string' ? r.at : '' }); }
+  for (const r of Object.values(map && typeof map === 'object' ? map : {})) { if (!r || typeof r !== 'object' || r.deletedAt) continue; const x = normalizeItem(r); if (x) out.push({ ...x, at: typeof r.at === 'string' ? r.at : '', crop: normCrop(r.crop) }); }
   return out.filter((x) => kind === 'all' || (kind === 'yt') === isYt(x.id)).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? -1 : 1));
 }
 /**
