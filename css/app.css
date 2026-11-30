@@ -2451,3 +2451,12 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 .co-crop i{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 200px rgba(0,0,0,.55);pointer-events:none}
 .co-sl{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:10px;font-size:13px;min-height:40px}
 .co-sl input{width:100%}
+/* v0.112・F33-4: サムネイルの検索の結果(.th-results: 2列。絵と題名とチャンネル)・鍵の折りたたみ(.th-key) */
+.th-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:46vh;overflow-y:auto}
+.th-res{display:flex;flex-direction:column;gap:2px;min-width:0;border:0;background:none;color:var(--fg);font:inherit;text-align:left;padding:0;cursor:pointer}
+.th-res img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--bg);display:block}
+.th-rt{font-size:12px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.th-rc{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th-key{border-top:1px solid var(--line);padding-top:8px}
+.th-key summary{min-height:36px;display:flex;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}
+.th-key .row{margin:6px 0}
