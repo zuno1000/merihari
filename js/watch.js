@@ -20,7 +20,9 @@ export const faceFile = (name) => (FACES.includes(name) ? `watch-face-${name}.en
 /** 端末のホームの方式(v0.109・F31-7): face = アシスタントの絵(表情4つ・さわるとセリフ)/ gallery = お気に入りの絵(毎朝ちがう絵・セリフなし) */
 export const MODES = Object.freeze(['face', 'gallery']);
 /** お気に入りの絵: Driveに置く上限(PIC_MAX)と、端末が1日に取る枚数(PICS_PER_DAY) */
-export const PIC_MAX = 30, PICS_PER_DAY = 8;
+export const PIC_MAX = 24, PICS_PER_DAY = 8;
+/** Driveに置く絵を、お気に入りぜんたいからえらび直す間隔(日)。24枚÷ 1日8枚 = 3日で一巡する */
+export const PIC_ROTATE_DAYS = 3;
 const PICKEY_RE = /^[0-9a-f]{8}$/;
 /** お気に入りのid → 絵のファイルの鍵(FNV-1aの16進8字)。純関数 */
 export function picKey(id) {
@@ -52,10 +54,31 @@ export function normalizeWatch(raw) {
     const f = o.pics[k];
     if (isObj(f) && typeof f.sig === 'string' && SIG_RE.test(f.sig) && Number.isFinite(f.size) && f.size > 0 && f.size <= FACE_MAX_BYTES) pics[k] = { at: typeof f.at === 'string' ? f.at.slice(0, 40) : '', size: Math.round(f.size), sig: f.sig, ...(typeof f.c === 'string' && /^\d{1,3},\d{1,3}$/.test(f.c) ? { c: f.c } : {}) };
   }
-  return { enabled: o.enabled === true, key, faces, mode: o.mode === 'gallery' ? 'gallery' : 'face', pics };
+  const pool = isObj(o.pool) && DATE_RE.test(String(o.pool.at)) && Array.isArray(o.pool.ids) ? { at: o.pool.at, ids: [...new Set(o.pool.ids.filter((x) => typeof x === 'string' && x.length > 0 && x.length <= 40))].slice(0, PIC_MAX) } : null;
+  return { enabled: o.enabled === true, key, faces, mode: o.mode === 'gallery' ? 'gallery' : 'face', pics, pool: key ? pool : null };
 }
 /**
- * お気に入りの絵の段取り(純関数): favs = お気に入り(新しい順)・pics = Driveに置いてある絵の控え。新しい方からmax枚を端末に渡す。
+ * 端末に渡す絵の組(v0.111・F31-8): お気に入りぜんたい(何枚あってもよい)から、PIC_ROTATE_DAYS日ごとにランダムにmax枚をえらび直す。純関数(rnd() = 0以上1未満の乱数)。
+ * pool = いまの組{ at:'YYYY-MM-DD', ids:[お気に入りのid] } | null。戻り値{ pool, list:[お気に入り](組の順), changed }。
+ * えらび直すのは、組が無い・日数が過ぎたとき。それまでは、★が外れた絵だけを組から抜き、足りなくなった分をほかのお気に入りからランダムに足す
+ */
+export function picPool(favs, pool, today, rnd = Math.random, max = PIC_MAX, days = PIC_ROTATE_DAYS) {
+  const all = (Array.isArray(favs) ? favs : []).filter((f) => isObj(f) && typeof f.id === 'string');
+  const byId = new Map(all.map((f) => [f.id, f]));
+  const shuffle = (xs) => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const dn = (k) => { const [y, m, d] = String(k).split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
+  const fresh = !isObj(pool) || !DATE_RE.test(String(pool.at)) || !DATE_RE.test(String(today)) || dn(today) - dn(pool.at) >= days || dn(today) < dn(pool.at);
+  let ids, at;
+  if (fresh) { ids = shuffle(all.map((f) => f.id)).slice(0, max); at = DATE_RE.test(String(today)) ? today : '1970-01-01'; }
+  else {
+    ids = pool.ids.filter((id) => byId.has(id)).slice(0, max); at = pool.at;
+    if (ids.length < Math.min(max, all.length)) { const have = new Set(ids); ids = [...ids, ...shuffle(all.map((f) => f.id).filter((id) => !have.has(id))).slice(0, max - ids.length)]; }
+  }
+  const changed = fresh ? !(isObj(pool) && pool.at === at && JSON.stringify(pool.ids) === JSON.stringify(ids)) : JSON.stringify(pool.ids) !== JSON.stringify(ids);
+  return { pool: { at, ids }, list: ids.map((id) => byId.get(id)), changed };
+}
+/**
+ * お気に入りの絵の段取り(純関数): favs = 端末に渡す組(picPoolのlist)・pics = Driveに置いてある絵の控え。頭からmax枚を端末に渡す。
  * 戻り値{ want:[{ key, fav }], add:[{ key, fav }](まだ置いていない), drop:[key](もう要らない) }
  */
 export function picPlan(favs, pics, max = PIC_MAX) {
