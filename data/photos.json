@@ -321,5 +321,39 @@
   "page": "https://commons.wikimedia.org/wiki/File:Matterhorn,_March_2019_(01).jpg",
   "license": "CC BY-SA 4.0",
   "credit": "写真: Liridon(CC BY-SA 4.0・Wikimedia Commons)"
+ },
+ {
+  "id": "annecy",
+  "kind": "photo",
+  "img": "data/photo/annecy.jpg",
+  "w": 960,
+  "h": 640,
+  "title": "パレ・ド・リル(アヌシー)",
+  "artist": "Tournasol7",
+  "country": "フランス",
+  "region": "オート=サヴォワ県",
+  "year": "2020 年",
+  "story": "アルプスのふもとの町アヌシーで、川の中州に建つ 12 世紀からの石の館。領主の住まい、裁判所、貨幣を造る所、そして長いあいだ牢獄として使われてきた。川の水は、すぐ上流のアヌシー湖から流れてくる。",
+  "look": "館は船のへさきのような三角の形で、流れを 2 つに分けている。夕暮れの青い空の下で、岸の店の明かりが水に長く映る。灰色の石の館と、両岸の やわらかい色の家の違いも見る。",
+  "page": "https://commons.wikimedia.org/wiki/File:Palais_de_l%27Isle_in_Annecy_11.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "写真: Tournasol7(CC BY-SA 4.0・Wikimedia Commons)"
+ },
+ {
+  "id": "seljalandsfoss",
+  "kind": "photo",
+  "img": "data/photo/seljalandsfoss.jpg",
+  "w": 960,
+  "h": 619,
+  "title": "セリャラントスフォスの滝",
+  "artist": "Diego Delso",
+  "country": "アイスランド",
+  "region": "南部",
+  "year": "2014 年",
+  "story": "落差はおよそ 60 メートル。氷河から流れ出た川が、大昔の海岸だった崖から落ちている。崖の下が大きくえぐれているので、滝の裏側へ歩いて回り込める。",
+  "look": "滝の裏の岩の くぼみから、夕日の方角を見ている。岩の天井が、景色を囲む額ぶちになる。水の幕の向こうに、平らな土地がどこまでも続く。岩に付いた苔の緑と、夕焼けの橙の組み合わせを見る。",
+  "page": "https://commons.wikimedia.org/wiki/File:Seljalandsfoss,_Su%C3%B0urland,_Islandia,_2014-08-16,_DD_201-203_HDR.JPG",
+  "license": "CC BY-SA 4.0",
+  "credit": "写真: Diego Delso(CC BY-SA 4.0・Wikimedia Commons)"
  }
 ]
