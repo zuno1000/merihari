@@ -44,6 +44,13 @@ const todayKey = () => effectiveDay(S(), dateKey(), minuteOfDay()).date;
 /** 端末に渡す組(お気に入りぜんたいから3日ごとにランダムに24枚): { pool, list, changed }。changedなら呼ぶ側が控え(settings.watch.pool)を保存する */
 const poolNow = () => watch.picPool(allFavs(), C().pool, todayKey());
 const picSrc = (f) => (jacket.isYt(f.id) ? f.art : jacket.artUrl(f.art, 600));
+/** 絵のもとを取る: ジャケットとサムネイルは配信元から、自分の写真(v0.114)はこの端末のIndexedDBから(ほかの端末で足した写真は取れない → 足した端末が送る) */
+async function picBlob(f) {
+  if (jacket.isPhoto(f.id)) { const b = await photos.getPhoto(`co:${f.id}`); if (!b) throw new Error('この端末には絵がありません'); return b; }
+  const r = await fetch(picSrc(f), { referrerPolicy: 'no-referrer' });
+  if (!r.ok) throw new Error(String(r.status));
+  return r.blob();
+}
 let picBusy = false;
 const picFailed = new Set(); // この起動のあいだ、取れなかった絵はくり返し試さない
 /**
@@ -61,9 +68,7 @@ export async function syncWatchPics({ interactive = false, max = 3, reshuffle = 
     for (const k of plan.drop) { try { if ((await writeWatchFile(watch.picFile(k), null, { interactive })) === 'ok') { delete pics[k]; dropped++; } } catch (e) { console.warn('watch pic drop', e); } }
     for (const w of plan.add.filter((x) => !picFailed.has(x.key)).slice(0, max)) {
       try {
-        const r = await fetch(picSrc(w.fav), { referrerPolicy: 'no-referrer' });
-        if (!r.ok) throw new Error(String(r.status));
-        const blob = await faceBlob(await r.blob(), w.fav.crop), u8 = new Uint8Array(await blob.arrayBuffer());
+        const blob = await faceBlob(await picBlob(w.fav), w.fav.crop), u8 = new Uint8Array(await blob.arrayBuffer());
         if ((await writeWatchFile(watch.picFile(w.key), await watch.sealBytes(u8, c0.key), { interactive })) !== 'ok') break;
         pics[w.key] = { at: store.nowISO(), size: u8.length, sig: watch.bytesSig(u8), ...(watch.cropMark(w.fav.crop) ? { c: watch.cropMark(w.fav.crop) } : {}) };
         added++;

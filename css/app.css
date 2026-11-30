@@ -2460,3 +2460,8 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 .th-key{border-top:1px solid var(--line);padding-top:8px}
 .th-key summary{min-height:36px;display:flex;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}
 .th-key .row{margin:6px 0}
+/* v0.114: コレクションの題名を画面のまん中に(左の「‹閉じる」のぶん右へ寄っていた)・写真が無い端末の升目(.co-none) */
+.co-head{position:relative;min-height:40px}
+.co-head .jk-name{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);flex:none;pointer-events:none}
+.co-none{display:flex;align-items:center;justify-content:center;height:100%;padding:6px;font-size:11px;line-height:1.4;color:rgba(255,255,255,.6);text-align:center}
+.jk-page .co-open .co-go{padding:0 6px;font-size:13px}

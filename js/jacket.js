@@ -49,6 +49,11 @@ export function searchUrl(term, { country = 'JP', limit = PAGE, offset = 0 } = {
 const YT_RE = /^yt:([A-Za-z0-9_-]{11})$/;
 /** YouTubeのサムネイルのお気に入りか(idがyt: で始まる)。純関数 */
 export const isYt = (id) => YT_RE.test(String(id));
+const PH_RE = /^ph:[A-Za-z0-9-]{6,40}$/;
+/** 自分の写真のお気に入りか(v0.114・idがph:で始まる。画像は足した端末のIndexedDBにだけある)。純関数 */
+export const isPhoto = (id) => PH_RE.test(String(id));
+/** お気に入りの種類(純関数): 'yt' | 'ph' | 'album' */
+export const kindOf = (id) => (isYt(id) ? 'yt' : isPhoto(id) ? 'ph' : 'album');
 const ART_RE = /^https:\/\/is\d(-ssl)?\.mzstatic\.com\/image\/thumb\/[^?#\s]+\/\d+x\d+[a-z]*\.(jpg|png|webp)$/i;
 /** ジャケットのURLを大きさ違いに(純関数): Appleの画像の置き場のURLだけ通す。合わなければnull */
 export function artUrl(url, px = VIEW_PX) {
@@ -59,6 +64,7 @@ export function artUrl(url, px = VIEW_PX) {
 /** 1件を検査して揃える(APIの結果にも、端末の控えにも使う)。だめならnull。純関数 */
 export function normalizeItem(r) {
   if (!isObj(r)) return null;
+  if (isPhoto(r.id)) return { id: String(r.id), name: str(r.name, 200) || '写真', artist: '', art: '', year: '', genre: '', url: '' }; // v0.114・F34-5: 自分の写真(画像の場所は持たない)
   const yt = YT_RE.exec(String(r.id ?? ''));
   if (yt) { // v0.109・F34: YouTubeのサムネイルのお気に入り(idはyt:<動画のid>。画像の場所はi.ytimg.comのその動画のものだけ)
     const art = String(r.art ?? '');
@@ -124,10 +130,10 @@ export function normCrop(c) {
 /** お気に入りか(純関数): map = data.jacket */
 export const isFav = (map, id) => { const r = map && Object.hasOwn(map, id) ? map[id] : null; return !!r && typeof r === 'object' && !r.deletedAt; };
 /** お気に入りの一覧(純関数): 外していないものを付けた時刻の新しい順に(同じならidの順)。壊れた1件は飛ばす */
-export function favList(map, kind = 'album') { // kind: 'album'(ジャケットだけ・これまでどおり)/ 'yt'(サムネイルだけ)/ 'all'
+export function favList(map, kind = 'album') { // kind: 'album'(ジャケットだけ・これまでどおり)/ 'yt'(サムネイルだけ)/ 'ph'(写真だけ)/ 'all'
   const out = [];
   for (const r of Object.values(map && typeof map === 'object' ? map : {})) { if (!r || typeof r !== 'object' || r.deletedAt) continue; const x = normalizeItem(r); if (x) out.push({ ...x, at: typeof r.at === 'string' ? r.at : '', crop: normCrop(r.crop) }); }
-  return out.filter((x) => kind === 'all' || (kind === 'yt') === isYt(x.id)).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? -1 : 1));
+  return out.filter((x) => kind === 'all' || kindOf(x.id) === kind).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? -1 : 1));
 }
 /**
  * 印刷の型(v0.104・F29-10・ユーザー要望「ミニCD風キーホルダーの表紙などをすぐ印刷できるように。テンプレに配置する形で」): 寸法はmm。
