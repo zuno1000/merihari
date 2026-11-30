@@ -325,9 +325,14 @@ export async function writeWatchDigest({ interactive = false, force = false } = 
  * 端末のアシスタントの絵(v0.106・F31-6)をDriveのアプリ用の場所に置く / 消す。nameは表情(watch.FACES)。body = watch.sealBytesの文字列(nullで消す)。
  * 設定の画面から呼ぶ(同期とは別)。戻り値'ok' | 'skip'(Googleの確認が通らない)。失敗は投げる
  */
-export async function writeWatchFace(name, body, { interactive = true } = {}) {
+export async function writeWatchFace(name, body, opts = {}) {
   const fname = watch.faceFile(name);
-  if (!FEATURES.WATCH || !fname) throw new Error('表情の名前が違います');
+  if (!fname) throw new Error('表情の名前が違います');
+  return writeWatchFile(fname, body, opts);
+}
+/** お気に入りの絵(v0.109・F31-7: watch-pic-<鍵>.enc)とアシスタントの絵をDriveに置く / 消す(bodyがnull)。通す名前はこの2つの形だけ */
+export async function writeWatchFile(fname, body, { interactive = true } = {}) {
+  if (!FEATURES.WATCH || !/^watch-(face-[a-z]+|pic-[0-9a-f]{8})\.enc$/.test(String(fname))) throw new Error('ファイルの名前が違います');
   if (!(await getToken({ interactive }))) return 'skip';
   const file = await findFile(interactive, fname);
   if (body == null) { if (file) await gfetch(`https://www.googleapis.com/drive/v3/files/${file.id}`, { method: 'DELETE' }, { interactive }); return 'ok'; }
@@ -337,7 +342,7 @@ export async function writeWatchFace(name, body, { interactive = true } = {}) {
 
 let syncing = null;
 /** 同期で手元のデータが変わったあとに呼ぶ(main.jsが画面の描き直しを登録する) */
-export const hooks = { onChanged: null };
+export const hooks = { onChanged: null, afterSync: null };
 /** キー順を揃えたJSON(マージ前後の比較用) */
 function stableJSON(v) {
   if (Array.isArray(v)) return '[' + v.map(stableJSON).join(',') + ']';
@@ -413,7 +418,8 @@ export async function syncDrive({ interactive = false } = {}) {
       break;
     }
     local.lastSyncAt = Date.now(); local.syncHint = hint || local.syncHint || '';
-    try { await writeWatchDigest({ interactive }); } catch (e) { console.warn('watch digest', e); } // v0.103・F31: 端末への受け渡し(失敗しても同期は成功のまま・次の同期でもう一度)
+    try { await writeWatchDigest({ interactive }); } catch (e) { console.warn('watch digest', e); }
+    try { hooks.afterSync?.(); } catch (e) { console.warn(e); } // v0.109・F31-7: お気に入りの絵を少しずつDriveへ(待たない・失敗しても同期は成功のまま) // v0.103・F31: 端末への受け渡し(失敗しても同期は成功のまま・次の同期でもう一度)
     if (store.state.saveSeq === seq) local.pendingSync = false; // v0.16: アップロード中に記録を変えていたら「未同期の変更あり」のまま(次の同期で上がる)
     store.saveLocal();
     if (changed) { try { hooks.onChanged?.(); } catch (e) { console.warn(e); } }

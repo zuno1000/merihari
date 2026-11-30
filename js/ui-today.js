@@ -21,7 +21,7 @@ import { questStrip } from './ui-quest.js';
 import { vocabTile } from './ui-vocab.js'; // v0.85・F27: 英単語のタイル
 import { sleepTile } from './ui-sleep.js'; // v0.83・F26: 睡眠のタイル
 import { rpgVitalsRow } from './ui-rpg.js'; // v0.102: タイルをやめて帯に / v0.98・F30: ステータス(試作・今日のコンディションのタイル)
-import { jacketTile } from './ui-jacket.js'; // v0.97・F29: アルバムジャケット(今日のお楽しみのタイル)
+import { collectTile } from './ui-collect.js'; // v0.109・F34: ジャケットとサムネイルと端末の絵を1つの入口に
 import { drinkTile } from './ui-drinks.js'; // v0.84・F19-9: 今日の一杯 // v0.56・F22: 解読(ホームの1行・FEATURES.QUEST)
 import { homeRows as extRows } from './ui-ext.js'; // v0.96・F28: 外部のタスクリストの今日の分
 import { trainTile } from './ui-train.js'; // v0.50・F18: 次の電車(v0.71: 「いま知りたいこと」のタイル)
@@ -37,7 +37,6 @@ const PX_PER_MIN = 1;
 const STALE_MIN = 180;
 
 import * as stage from './stage.js'; // v0.106・F32
-import { thumbTile } from './ui-thumb.js'; // v0.107・F33
 import { openStatus } from './ui-buddy.js'; // v0.108: アシスタントの顔 → ステータス
 import { stageBar, resumeHint, saveField } from './ui-stage.js'; // v0.106・F32: ステージと出る時刻
 const S = () => store.state.data.settings;
@@ -702,8 +701,8 @@ function tileGroup(title, tiles, extra = null, cls = '') {
  * 行の右にはいまの様子を短く(タイルの大きい文字を2つまで)。押すとシートが開き、中にこれまでのタイルが並ぶ。使っているものが無い行は出さない
  */
 function homeMenu(ctx, rerender) {
-  const aid = () => [pomoTile(rerender), bgmTile(rerender), vocabTile(rerender), thumbTile()].filter(Boolean); // thumbTile(v0.107・F33): YouTubeのサムネイル
-  const fun = () => tileGroup('今日のお楽しみ', [drinkTile(ctx, rerender), feedTile(rerender, buddyOn() ? `${buddyName()}が集めた記事` : 'キャッチアップ'), jacketTile()], stripRow([questStrip(), artStrip()]));
+  const aid = () => [pomoTile(rerender), bgmTile(rerender), vocabTile(rerender)].filter(Boolean); // thumbTile(v0.107・F33): YouTubeのサムネイル
+  const fun = () => tileGroup('今日のお楽しみ', [drinkTile(ctx, rerender), feedTile(rerender, buddyOn() ? `${buddyName()}が集めた記事` : 'キャッチアップ'), collectTile()], stripRow([questStrip(), artStrip()]));
   const brief = (nodes) => nodes.map((t) => (t.querySelector('.qt-v, .q-s-label')?.textContent || '').trim()).filter(Boolean).slice(0, 2).join('・');
   const open = (title, build) => sheet((close) => {
     const box = el('div.home-more', build());

@@ -36,6 +36,7 @@ import * as jacket from './jacket.js'; // v0.97・F29: アルバムジャケッ�
 import * as rpg from './rpg.js'; // v0.98・F30: ステータス(試作)
 import * as watch from './watch.js'; // v0.103・F31: 端末への受け渡し
 import * as stage from './stage.js'; // v0.106・F32: ステージと出る時刻
+import { syncWatchPics } from './ui-watch.js'; // v0.109・F31-7
 import * as thumb from './thumb.js'; // v0.107・F33: YouTubeのサムネイル
 import * as next from './next.js'; // v0.71: 次はこれ
 import * as sleep from './sleep.js'; // v0.83・F26
@@ -47,7 +48,7 @@ import * as art from './art.js';
 import * as buddy from './buddy.js';
 import { TOPICS as HELP_TOPICS, TABS as HELP_TABS, FIRST as HELP_FIRST } from './ui-help.js'; // v0.70
 import { maybeBrief, openBrief, refreshTaskBadge } from './ui-brief.js';
-export const APP_VERSION = '0.108.0';
+export const APP_VERSION = '0.109.0';
 /** 更新履歴(v0.25: news.jsonに分離・レビューA-6。設定 › 更新履歴を開いたときだけ読む。版の上げ方: APP_VERSION・news.jsonの先頭・sw.jsのCACHEを同じコミットで) */
 export async function loadNews() { const r = await fetch('news.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('更新履歴を読めません'); return r.json(); }
 
@@ -122,6 +123,7 @@ const redraw = () => {
   refreshTaskBadge(tabs);
 };
 sync.hooks.onChanged = redraw;
+sync.hooks.afterSync = () => { syncWatchPics().catch((e) => console.warn('watch pics', e)); }; // v0.109・F31-7: お気に入りの絵を少しずつDriveへ
 tabs.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tab]');
   if (b) go(b.dataset.tab);

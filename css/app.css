@@ -2426,3 +2426,10 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 .nx-card>.rp-vline:first-child{border-top:0;padding-top:0}
 .bd-tabs{margin:0 0 4px}
 .rp-body .bd-tabs{margin:0 0 10px}
+/* v0.109・F34: コレクションのシート(.co-*: お気に入りの小さい絵の升目)・端末のホームに出すもの(.wt-pics) */
+.co-open{gap:8px}
+.co-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.co-cell{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--bg)}
+.co-cell img{width:100%;height:100%;object-fit:cover;display:block}
+.co-star{position:absolute;right:0;bottom:0;width:36px;height:36px;border:0;background:rgba(0,0,0,.45);color:#ffd257;font-size:16px;border-radius:8px 0 0 0;cursor:pointer}
+.wt-pics{border-top:1px solid var(--line);padding-top:10px;gap:8px}

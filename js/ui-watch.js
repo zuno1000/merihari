@@ -8,7 +8,9 @@ import * as watch from './watch.js';
 import * as photos from './photos.js';
 import { normalizeBuddy, MAIN_ID } from './buddy.js';
 import { isConnected } from './google.js';
-import { autoSync, writeWatchDigest, writeWatchFace } from './sync.js';
+import { autoSync, writeWatchDigest, writeWatchFace, writeWatchFile } from './sync.js';
+import * as jacket from './jacket.js';
+import { FEATURES } from './features.js';
 
 const S = () => store.state.data.settings;
 const C = () => watch.normalizeWatch(S().watch);
@@ -33,6 +35,64 @@ async function faceBlob(src) {
     if (blob && blob.size <= watch.FACE_MAX_BYTES) return blob;
   }
   throw new Error('画像を小さくできませんでした');
+}
+
+// ---- お気に入りの絵(v0.109・F31-7): ★を付けたジャケットとサムネイルを、新しい方から30枚まで466×466にして暗号化し、Driveに置く。端末は毎朝この中から8枚を取る ----
+const favs = () => jacket.favList(store.state.data.jacket || {}, 'all');
+const picSrc = (f) => (jacket.isYt(f.id) ? f.art : jacket.artUrl(f.art, 600));
+let picBusy = false;
+const picFailed = new Set(); // この起動のあいだ、取れなかった絵はくり返し試さない
+/**
+ * お気に入りの絵をDriveにそろえる: 要らなくなった絵を消し、まだ置いていない絵をmax枚まで足す。変わったら控え(settings.watch.pics)を保存して同期する(受け渡しファイルに載る)。
+ * 戻り値{ added, dropped, left(まだ置いていない枚数) } | null(使っていない・ほかで動いている)。同期の終わり(main.jsがsync.hooks.afterSyncに登録)と、画面の「いま送る」から呼ぶ
+ */
+export async function syncWatchPics({ interactive = false, max = 3 } = {}) {
+  const c0 = C();
+  if (!FEATURES.WATCH || !c0.enabled || !c0.key || c0.mode !== 'gallery' || picBusy || !isConnected()) return null;
+  picBusy = true;
+  let added = 0, dropped = 0;
+  try {
+    const plan = watch.picPlan(favs(), c0.pics);
+    const pics = { ...c0.pics };
+    for (const k of plan.drop) { try { if ((await writeWatchFile(watch.picFile(k), null, { interactive })) === 'ok') { delete pics[k]; dropped++; } } catch (e) { console.warn('watch pic drop', e); } }
+    for (const w of plan.add.filter((x) => !picFailed.has(x.key)).slice(0, max)) {
+      try {
+        const r = await fetch(picSrc(w.fav), { referrerPolicy: 'no-referrer' });
+        if (!r.ok) throw new Error(String(r.status));
+        const blob = await faceBlob(await r.blob()), u8 = new Uint8Array(await blob.arrayBuffer());
+        if ((await writeWatchFile(watch.picFile(w.key), await watch.sealBytes(u8, c0.key), { interactive })) !== 'ok') break;
+        pics[w.key] = { at: store.nowISO(), size: u8.length, sig: watch.bytesSig(u8) };
+        added++;
+      } catch (e) { picFailed.add(w.key); console.warn('watch pic', e); }
+    }
+    if (added || dropped) { S().watch = watch.normalizeWatch({ ...C(), pics }); store.touchSettings(); autoSync(); }
+    return { added, dropped, left: watch.picPlan(favs(), pics).add.filter((x) => !picFailed.has(x.key)).length };
+  } finally { picBusy = false; }
+}
+/** 端末のホームの方式の切り替えと、お気に入りの絵の様子(設定 › 端末(merihari-watch)とコレクションのシートの両方に出す)。端末を使っていなければnull */
+export function watchPicsBox(rerender) {
+  const c = C();
+  if (!FEATURES.WATCH || !c.enabled || !c.key) return null;
+  const setMode = (mode) => { S().watch = watch.normalizeWatch({ ...C(), mode }); store.touchSettings(); autoSync(); rerender(); };
+  const plan = watch.picPlan(favs(), c.pics), sent = plan.want.length - plan.add.length;
+  const sendNow = async (btn) => {
+    if (!isConnected()) { toast('先に設定 › Googleに接続して同期するでつないでください'); return; }
+    btn.disabled = true;
+    try {
+      for (let i = 0; i < watch.PIC_MAX; i++) { const r = await syncWatchPics({ interactive: true, max: 3 }); if (!r) break; btn.textContent = `送っています…あと${r.left}枚`; if (!r.left || !r.added) break; }
+      toast('端末に出す絵をそろえました。端末は次の同期で受け取ります');
+    } catch (e) { toast(`送れませんでした: ${e && e.message ? e.message : e}`); }
+    rerender();
+  };
+  const seg = el('div.seg', { role: 'group', 'aria-label': '端末のホームに出すもの' }, [['face', 'アシスタント'], ['gallery', 'お気に入りの絵']].map(([k, t]) => el('button', { type: 'button', class: c.mode === k ? 'active' : '', 'aria-pressed': c.mode === k ? 'true' : 'false', onclick: () => { if (c.mode !== k) setMode(k); } }, t)));
+  const send = el('button.btn.sm', { type: 'button' }, 'いま送る');
+  send.addEventListener('click', () => sendNow(send));
+  return el('div.col.wt-pics', [
+    el('h3.help-h', '端末のホームに出すもの'),
+    seg,
+    c.mode === 'gallery' ? el('p.muted.small', `★を付けた絵を、新しい方から${watch.PIC_MAX}枚まで端末に渡します(まん中を正方形に切り抜きます)。端末は毎朝の同期で、その中から${watch.PICS_PER_DAY}枚をえらび直し、起こすたびに次の絵を出します。セリフは出ません。`) : el('p.muted.small', 'アシスタントの絵を出します(さわるとセリフ)。絵は設定 › 端末(merihari-watch)の「端末のアシスタントの絵」で替えられます。'),
+    c.mode === 'gallery' ? el('div.row', [el('span.grow.muted.small', plan.want.length ? `${plan.want.length}枚のうち${sent}枚を送ってあります` : 'まだ★がありません'), plan.add.length || plan.drop.length ? send : null].filter(Boolean)) : null,
+  ].filter(Boolean));
 }
 
 /** 設定 › 端末(merihari-watch) */
@@ -109,11 +169,14 @@ export function sectionWatch(rerender) {
       el('p.muted.small', `渡す中身: 期限が7日以内のタスク(${watch.TASK_MAX}件まで・名前と期限)・今日と明日の自分で置いた予定・カテゴリの名前と色・天気を見る場所(設定 › 天気と服装の先頭の地域)・下のアシスタントの絵。Googleカレンダーの予定の中身、記録、日記、お金は渡しません。`),
       el('p.muted.small', store.state.local.watchAt ? `最後に書いたのは${fmtTs(store.state.local.watchAt)}。中身が変わったときだけ書き直します。` : 'まだ書いていません。次の同期で書きます。'),
       el('div.row', el('button.btn.sm', { type: 'button', onclick: writeNow }, 'いま書き出す')),
+      watchPicsBox(rerender),
+      ...(c.mode === 'gallery' ? [] : [
       el('h3.help-h', '端末のアシスタントの絵'),
       el('p.muted.small', `端末に出るアシスタントの絵を、表情ごとに替えられます。えらんだ画像はまん中を正方形に切り抜き(端末の画面は円なので四すみは隠れます)、${watch.FACE_SIZE}×${watch.FACE_SIZE}に縮め、端末の鍵で暗号化してGoogleドライブのアプリ用の場所に置きます。端末は次の同期で替わった絵だけを受け取ります。「外す」と端末の内蔵の絵に戻ります。`),
       el('div.wt-faces', watch.FACES.map(faceRow)),
       el('div.row', el('button.btn.sm.ghost', { type: 'button', onclick: fromBuddy }, 'メリハリのアシスタントの絵を送る')),
       el('p.muted.small', '「メリハリのアシスタントの絵を送る」は、この端末でいまのキャラクターに入れてある絵(ふだん・うれしい・気にかけている → おどろき・おやすみ → ねむい)をそのまま送ります。'),
-    ]) : null,
+      ]),
+    ].filter(Boolean)) : null,
   ]);
 }

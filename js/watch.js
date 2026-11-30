@@ -17,6 +17,19 @@ export const FACES = Object.freeze(['normal', 'happy', 'surprise', 'sleepy']);
 export const FACE_LABEL = Object.freeze({ normal: 'ふだん', happy: 'うれしい', surprise: 'おどろき', sleepy: 'ねむい' });
 export const FACE_SIZE = 466, FACE_MAX_BYTES = 120000;
 export const faceFile = (name) => (FACES.includes(name) ? `watch-face-${name}.enc` : null);
+/** 端末のホームの方式(v0.109・F31-7): face = アシスタントの絵(表情4つ・さわるとセリフ)/ gallery = お気に入りの絵(毎朝ちがう絵・セリフなし) */
+export const MODES = Object.freeze(['face', 'gallery']);
+/** お気に入りの絵: Driveに置く上限(PIC_MAX)と、端末が1日に取る枚数(PICS_PER_DAY) */
+export const PIC_MAX = 30, PICS_PER_DAY = 8;
+const PICKEY_RE = /^[0-9a-f]{8}$/;
+/** お気に入りのid → 絵のファイルの鍵(FNV-1aの16進8字)。純関数 */
+export function picKey(id) {
+  const s = String(id);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i) & 0xff; h = Math.imul(h, 0x01000193) >>> 0; h ^= s.charCodeAt(i) >>> 8; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+export const picFile = (key) => (PICKEY_RE.test(String(key)) ? `watch-pic-${key}.enc` : null);
 const SIG_RE = /^\d{1,9}:[0-9a-f]{8}$/;
 const KEY_RE = /^[0-9a-f]{64}$/;
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -34,7 +47,22 @@ export function normalizeWatch(raw) {
     const f = o.faces[n];
     if (isObj(f) && typeof f.sig === 'string' && SIG_RE.test(f.sig) && Number.isFinite(f.size) && f.size > 0 && f.size <= FACE_MAX_BYTES) faces[n] = { at: typeof f.at === 'string' ? f.at.slice(0, 40) : '', size: Math.round(f.size), sig: f.sig };
   }
-  return { enabled: o.enabled === true, key, faces };
+  const pics = {};
+  if (key && isObj(o.pics)) for (const k of Object.keys(o.pics).filter((x) => PICKEY_RE.test(x)).sort().slice(0, PIC_MAX)) {
+    const f = o.pics[k];
+    if (isObj(f) && typeof f.sig === 'string' && SIG_RE.test(f.sig) && Number.isFinite(f.size) && f.size > 0 && f.size <= FACE_MAX_BYTES) pics[k] = { at: typeof f.at === 'string' ? f.at.slice(0, 40) : '', size: Math.round(f.size), sig: f.sig };
+  }
+  return { enabled: o.enabled === true, key, faces, mode: o.mode === 'gallery' ? 'gallery' : 'face', pics };
+}
+/**
+ * お気に入りの絵の段取り(純関数): favs = お気に入り(新しい順)・pics = Driveに置いてある絵の控え。新しい方からmax枚を端末に渡す。
+ * 戻り値{ want:[{ key, fav }], add:[{ key, fav }](まだ置いていない), drop:[key](もう要らない) }
+ */
+export function picPlan(favs, pics, max = PIC_MAX) {
+  const want = [], seen = new Set();
+  for (const f of Array.isArray(favs) ? favs : []) { if (!isObj(f) || !f.id) continue; const key = picKey(f.id); if (seen.has(key)) continue; seen.add(key); want.push({ key, fav: f }); if (want.length >= max) break; }
+  const have = isObj(pics) ? pics : {};
+  return { want, add: want.filter((w) => !have[w.key]), drop: Object.keys(have).filter((k) => !seen.has(k)).sort() };
 }
 /** バイト列の指紋(純関数・「長さ:FNV-1aの16進8字」)。絵が替わったかを端末が見分ける */
 export function bytesSig(u8) {
@@ -80,12 +108,14 @@ export function buildDigest(data, today, nowISO) {
   const pl = Object.values(isObj(d.planBlocks) ? d.planBlocks : {}).filter((p) => alive(p) && (p.date === day || p.date === tmr) && typeof p.start === 'string' && typeof p.end === 'string')
     .sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : a.date + a.start > b.date + b.start ? 1 : String(a.id) < String(b.id) ? -1 : 1)).slice(0, PLAN_MAX)
     .map((p) => ({ date: p.date, start: p.start, end: p.end, name: cut(p.note) || cut(alive(tasks[p.taskId]) ? tasks[p.taskId].name : '') || catName(p.categoryId) || '予定', cat: typeof p.categoryId === 'string' ? p.categoryId : null }));
+  const w = normalizeWatch(s.watch);
   const r = isObj(s.weather) && s.weather.enabled && Array.isArray(s.weather.regions) ? s.weather.regions[0] : null;
   const place = isObj(r) && Number.isFinite(r.lat) && Number.isFinite(r.lon) ? { name: cut(r.name), lat: r.lat, lon: r.lon } : null;
   return {
     v: DIGEST_VERSION, app: DIGEST_APP, at: String(nowISO || '').slice(0, 40), day, dayStart: typeof s.dayStart === 'string' ? s.dayStart : '00:00',
     categories: cats.map((c) => ({ id: c.id, name: cut(c.name), color: typeof c.color === 'string' ? c.color.slice(0, 20) : '', work: !!kinds.find((k) => isObj(k) && k.id === c.kind)?.work })),
-    tasks: tk, plans: pl, place, faces: normalizeWatch(s.watch).faces,
+    tasks: tk, plans: pl, place, faces: w.faces,
+    mode: w.mode, perDay: PICS_PER_DAY, pics: Object.keys(w.pics).sort().map((k) => ({ id: k, size: w.pics[k].size, sig: w.pics[k].sig })), // v0.109・F31-7: お気に入りの絵(端末は毎朝この中からperDay枚を取る)
   };
 }
 /** 中身の指紋(純関数): 書いた時刻atを除いた中身から。前に書いたものと同じなら書き直さない(sync.js) */
