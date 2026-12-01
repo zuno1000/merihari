@@ -1,5 +1,7 @@
 // merihari ─ google.js: Google Identity Services(token model・リダイレクト無し)とCalendar freeBusy(仕様書F6・§8)。
 // - スコープはcalendar.freebusyとdrive.appdataだけ。タイトル等は取得しない。
+//   v0.119(ユーザー判断「端末のように、予定の名前まで読めるようにしたい。書き込みは不要」): 「予定の名前も読む」(local.calNames・端末ごと・既定は切)を入れた端末だけ、calendar.events.readonlyを足して
+//   主カレンダーの予定の名前と時刻を読む(namesOn / scopes / parseEvents / busyNameOf)。名前はlocal.busyCache.namesにだけ置き、Driveにも受け渡しファイルにも入れない。
 // - トークンはsessionStorage(閉じれば消える)。ユーザー操作のないタイミングで認証ポップアップは出さない(interactive=falseならnull)。
 // - v0.91(実機FB「開くたびにポップアップが出て数秒操作できない」): 「静かに同期する」(local.quietSync・既定は入)の端末では、トークンを期限(約1時間)までlocalStorageに置く
 //   (1時間以内に開き直したときは確認なしで同期できる)。切れたあとはGoogleの確認が要る: ふつうは最初のタップでポップアップ。
@@ -10,6 +12,14 @@ import { dateKey, parseDateKey, addDays } from './time.js';
 
 export const CLIENT_ID = '185210274192-pjegs7nm2doakoge7jofo9rjemhlk6bv.apps.googleusercontent.com';
 export const SCOPES = 'https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/drive.appdata';
+/** 予定の名前を読むための権限(v0.119・読むだけ)。「予定の名前も読む」を入れた端末だけが求める */
+export const EVENTS_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
+export const NAME_MAX = 60;
+/** 予定の名前も読むか(この端末だけの設定・既定は切) */
+export const namesOn = () => store.state.local.calNames === true;
+/** いま求める権限(純関数): on = 予定の名前も読む */
+export const scopesFor = (on) => (on ? `${SCOPES} ${EVENTS_SCOPE}` : SCOPES);
+export const scopes = () => scopesFor(namesOn());
 const TOKEN_KEY = 'merihari.gtok';
 const GSI_SRC = 'https://accounts.google.com/gsi/client';
 const BUSY_TTL_MS = 30 * 60000;    // F6-3: 30分以内の再取得はしない
@@ -47,8 +57,8 @@ export function parseAuthHash(hash) {
   return { error: q.get('error') || 'error', state };
 }
 /** 確認ページのURL(純関数) */
-export function silentAuthUrl(cid, redirect, state) {
-  return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: cid, redirect_uri: redirect, response_type: 'token', scope: SCOPES, prompt: 'none', include_granted_scopes: 'true', state }).toString();
+export function silentAuthUrl(cid, redirect, state, scope = SCOPES) {
+  return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: cid, redirect_uri: redirect, response_type: 'token', scope, prompt: 'none', include_granted_scopes: 'true', state }).toString();
 }
 /**
  * 起動のいちばん最初に呼ぶ: 確認から戻ってきていればトークンを受け取り、URLの # を消す。
@@ -79,7 +89,7 @@ export function trySilentRedirect() {
   const nonce = store.uid().replace(/-/g, '').slice(0, 20);
   local.silentTryAt = Date.now(); local.silentPending = Date.now(); local.silentNonce = nonce;
   store.saveLocal();
-  location.replace(silentAuthUrl(clientId(), redirectUri(), `mh-${nonce}`));
+  location.replace(silentAuthUrl(clientId(), redirectUri(), `mh-${nonce}`, scopes()));
   return true;
 }
 
@@ -113,7 +123,7 @@ export async function getToken({ interactive = false } = {}) {
   }
   return new Promise((res, rej) => {
     tokenClient = google.accounts.oauth2.initTokenClient({
-      client_id: cid, scope: SCOPES,
+      client_id: cid, scope: scopes(),
       callback: (r) => {
         if (!r || r.error || !r.access_token) return rej(new Error(r?.error_description || r?.error || '認証がキャンセルされました'));
         saveToken(r.access_token, r.expires_in);
@@ -174,6 +184,15 @@ export async function fetchBusy({ force = false, interactive = false } = {}) {
     const cal = j.calendars?.primary || {};
     const busy = (cal.busy || []).map((b) => ({ start: b.start, end: b.end }));
     local.busyCache = { busy, fetchedAt: Date.now(), error: cal.errors ? cal.errors.map((e) => e.reason).join(',') : '' };
+    // v0.119: 予定の名前(入れた端末だけ)。取れなくても、予定の時間はそのまま使う(namesErrorに理由を残す)
+    if (namesOn()) {
+      try {
+        const q = new URLSearchParams({ timeMin: dayStartISO(today), timeMax: dayStartISO(addDays(today, LOOKAHEAD_DAYS + 1)), singleEvents: 'true', orderBy: 'startTime', maxResults: '250', fields: 'items(summary,status,transparency,start/dateTime,end/dateTime)' });
+        const er = await gfetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${q}`, {}, { interactive });
+        local.busyCache.names = parseEvents(await er.json());
+        local.busyCache.namesError = '';
+      } catch (e) { local.busyCache.names = cache?.names || []; local.busyCache.namesError = e.message || 'error'; }
+    }
     store.saveLocal();
     return true;
   } catch (e) {
@@ -201,6 +220,54 @@ export function busyIntervalsForDate(busyList, key) {
 
 export function busyForDate(key) {
   return busyIntervalsForDate(store.state.local.busyCache?.busy, key);
+}
+
+/**
+ * 予定の一覧(Calendar APIのevents.listの返事)から、名前と時刻だけを取り出す(v0.119・純関数): 時刻のある予定だけ(終日は除く)・取り消した予定と「予定なし」扱いの予定は除く・名前は60字まで。
+ * 戻り値[{ start, end(ISO), name }]。場所・説明・参加者は読まない(fieldsで頼んでいない)
+ */
+export function parseEvents(j) {
+  const out = [];
+  for (const it of Array.isArray(j?.items) ? j.items : []) {
+    if (!it || it.status === 'cancelled' || it.transparency === 'transparent') continue;
+    const s = it.start?.dateTime, e = it.end?.dateTime, name = typeof it.summary === 'string' ? it.summary.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : '';
+    if (typeof s !== 'string' || typeof e !== 'string' || !name || !(Date.parse(e) > Date.parse(s))) continue;
+    out.push({ start: s, end: e, name });
+  }
+  return out.slice(0, 250);
+}
+/** その日のその時刻(分)に始まる / かかっている予定の名前(v0.119・純関数)。names = parseEventsの形。ちょうど始まる予定を先に、無ければその時刻にかかっている予定。同じ時刻に2つあれば「・」でつなぐ(2つまで)。無ければ'' */
+export function nameAt(names, key, startMin) {
+  const day = parseDateKey(key);
+  if (!day || !Number.isFinite(startMin)) return '';
+  const d0 = day.getTime(), at = d0 + startMin * 60000, hit = [], over = [];
+  for (const n of Array.isArray(names) ? names : []) {
+    const s = Date.parse(n?.start), e = Date.parse(n?.end);
+    if (!(e > s) || typeof n.name !== 'string' || !n.name) continue;
+    if (Math.abs(s - at) < 60000) hit.push(n.name); else if (s < at && at < e) over.push(n.name);
+  }
+  return [...new Set(hit.length ? hit : over)].slice(0, 2).join('・');
+}
+/** カレンダーの予定の名前(「予定の名前も読む」を入れていて、読めているときだけ)。startMinは1440を超えてもよい(次の日の深夜) */
+export function busyNameOf(key, startMin) { return namesOn() ? nameAt(store.state.local.busyCache?.names, key, startMin) : ''; }
+/** 予定の名前を読む設定を入れる(ユーザーの操作の中で呼ぶ): いまのトークンには権限が無いので捨てて、同意を取り直してから予定を読み直す。戻り値は読めた名前の数 */
+export async function enableNames() {
+  const local = store.state.local;
+  local.calNames = true; store.saveLocal();
+  clearToken();
+  try {
+    await getToken({ interactive: true });
+    await fetchBusy({ force: true, interactive: true });
+  } catch (e) { local.calNames = false; store.saveLocal(); throw e; }
+  if (local.busyCache?.namesError) { const m = local.busyCache.namesError; local.calNames = false; delete local.busyCache.names; store.saveLocal(); throw new Error(`予定の名前を読めませんでした(${m})`); }
+  return (local.busyCache?.names || []).length;
+}
+/** 予定の名前を読むのをやめる: 端末に置いた名前を消す(Googleの側の許可は、Googleアカウントの画面から取り消せる) */
+export function disableNames() {
+  const local = store.state.local;
+  local.calNames = false;
+  if (local.busyCache) { delete local.busyCache.names; delete local.busyCache.namesError; }
+  store.saveLocal();
 }
 
 /** 鮮度(F6-5・4.1の1行用) */

@@ -431,7 +431,7 @@ function sectionGoogle(rerender) {
   const run = async (label, fn) => { try { toast(label); await fn(); rerender(); } catch (e) { toast(e.message); rerender(); } };
   google.loadGis().catch(() => {});
   const cid = el('input.text', { type: 'text', value: local.clientIdOverride || '', placeholder: google.CLIENT_ID, autocomplete: 'off', onchange: (e) => { local.clientIdOverride = e.target.value.trim(); store.saveLocal(); } });
-  return card('Google', 'カレンダーは「予定の有無(free/busy)」だけを読み、タイトルや場所は取得しません。Driveはアプリ専用領域に端末で暗号化してから保存します。',
+  return card('Google', 'カレンダーは「予定の有無(free/busy)」だけを読みます(下の「予定の名前も読む」を入れた端末だけ、予定の名前も読みます。場所や説明は読みません)。Driveはアプリ専用領域に端末で暗号化してから保存します。',
     el('div.list', [
       el('div.srow.plain', [el('span.lbl', '状態'), el('span.val', connected ? (google.savedToken() ? '接続済み(確認なしで同期できます)' : '接続済み(次の操作でGoogleの確認)') : '未接続')]),
       el('div.srow.plain', [el('span.lbl', '予定(busy)'), el('span.val', f.fetchedAt ? `${fmtTs(f.fetchedAt)}取得・${local.busyCache.busy.length}件${f.error ? '・前回失敗' : ''}` : '未取得')]),
@@ -444,6 +444,13 @@ function sectionGoogle(rerender) {
     ] : [
       el('button.btn.primary.grow', { type: 'button', onclick: () => run('Googleに接続中…', async () => { await google.getToken({ interactive: true }); try { await google.fetchBusy({ force: true, interactive: true }); } catch (e) { console.warn(e); } toast('接続しました'); }) }, '接続する'),
     ]),
+    connected ? el('label.row.field', { style: { marginTop: '12px' } }, [el('input', { type: 'checkbox', checked: google.namesOn(), onchange: (e) => {
+      if (e.target.checked) run('Googleの確認を開きます…', async () => { const n = await google.enableNames(); toast(`予定の名前を読みました(${n}件)`); });
+      else { google.disableNames(); toast('予定の名前を読むのをやめました'); rerender(); }
+    } }), el('span', '予定の名前も読む(この端末だけ)')]) : null,
+    connected ? el('p.muted.small', google.namesOn()
+      ? `主カレンダーの予定の名前と時刻を読んでいます(読むだけ・この端末の中にだけ置き、Driveへは送りません)。${local.busyCache?.namesError ? `前回は読めませんでした(${local.busyCache.namesError})。` : `いま${(local.busyCache?.names || []).length}件。`}`
+      : '入れると、Googleの確認をもう一度通して、主カレンダーの予定の名前を時間の帯・今日のステージ・カレンダーのタブに出します(読むだけ・書き込みません)。') : null,
     connected ? el('div.list', { style: { marginTop: '12px' } }, [
       el('div.srow.plain', [el('span.lbl', 'パスフレーズ'), el('span.val', sync.hasDeviceKey() ? 'この端末が鍵を覚えています(聞きません)' : sync.getPass() ? 'このセッションでは記憶' : '未入力(同期のときに聞きます)')]),
       el('div.srow.plain', [el('span.lbl', '顔認証 / パスキー'), el('span.val', !passkey.supported() ? 'このブラウザでは使えません' : passkey.enrolled() ? 'この端末で有効' : '未設定')]),

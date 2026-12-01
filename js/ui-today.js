@@ -979,6 +979,8 @@ export function entrySheet(o, rerender) {
 }
 
 // ---- 予定のメモ(v0.22・F6-6): カレンダーの予定はfree/busyだけなので中身が無い。何の予定かをひと言で残す(日付:開始分がキー・同期する) ----
+/** 予定に出す名前(v0.119): 自分で付けたメモが先、無ければカレンダーの予定の名前(「予定の名前も読む」を入れた端末だけ)。カレンダーの名前はメモには写さない(メモは同期するので) */
+export function busyLabelOf(date, start) { return busyNoteOf(date, start) || google.busyNameOf(date, start); }
 export function busyNoteOf(date, start) { const r = store.state.data.busyNotes?.[store.busyNoteKey(date, start)]; return r && !r.deletedAt && r.text ? r.text : ''; }
 export function saveBusyNote(date, start, text) {
   const key = store.busyNoteKey(date, start);
@@ -1146,18 +1148,18 @@ function buildTimeline({ date, ds = 0, nowRel = null, busy = [], plans = [], ent
   const takenIv = items.map((x) => ({ start: x.start, end: x.end }));
   const ovl = (g, z) => Math.max(0, Math.min(g.end, z.end) - Math.max(g.start, z.start));
   const upto = gapUpto == null ? lo : Math.min(hi, gapUpto); // 「この時間は?」を出す範囲の終わり(未来の日は無し)
-  const busyMem = (b) => { const bk = busyKey(date, b.start); const mem = S().busyMemory?.[bk]; return { bk, mc: mem && cats().some((c) => c.id === mem) ? catOf(mem) : null, note: busyNoteOf(date, b.start) }; }; // note: 予定のメモ(v0.22)
-  const busyBlock = (b, s, e) => { const { mc, note } = busyMem(b); return block(s, e, { name: note || (mc ? `予定: ${mc.name}` : '予定'), color: mc ? mc.color : null, busy: true, onclick: () => busyNoteSheet(date, b.start, b.end, rerender) }); }; // 予定の背景はタップでメモ(v0.22・F6-6)
+  const busyMem = (b) => { const bk = busyKey(date, b.start); const mem = S().busyMemory?.[bk]; const note = busyNoteOf(date, b.start); return { bk, mc: mem && cats().some((c) => c.id === mem) ? catOf(mem) : null, note, label: note || google.busyNameOf(date, b.start) }; }; // note: 予定のメモ(v0.22)・label: 画面に出す名前(v0.119: メモが無ければカレンダーの予定の名前)
+  const busyBlock = (b, s, e) => { const { mc, label } = busyMem(b); return block(s, e, { name: label || (mc ? `予定: ${mc.name}` : '予定'), color: mc ? mc.color : null, busy: true, onclick: () => busyNoteSheet(date, b.start, b.end, rerender) }); }; // 予定の背景はタップでメモ(v0.22・F6-6)
   /** 未記録の区間のボタン。bzがあれば予定の時間(覚えたカテゴリが候補・記録すると覚える) */
   const gapButton = (g, bz) => {
     const inSleep = zones.reduce((a, z) => a + ovl(g, z), 0) > (g.end - g.start) / 2;
-    const { bk, mc, note } = bz ? busyMem(bz) : { bk: null, mc: null, note: '' };
+    const { bk, mc, note, label: bl } = bz ? busyMem(bz) : { bk: null, mc: null, note: '', label: '' };
     const pz = planIv.find((p) => ovl(g, p) >= (g.end - g.start) / 2)?.b || null; // v0.23: 置いた予定と半分以上重なる未記録は「◯◯だった?」
     const pzName = pz ? (pz.taskId && T()[pz.taskId] ? T()[pz.taskId].name : catOf(pz.categoryId).name) : null;
     const guess = inSleep ? 'sleep' : pz ? pz.categoryId : mc ? mc.id : null;
-    const label = inSleep ? '寝ていた?' : pz ? `${pzName}だった?` : bz ? (note ? `${note}?` : mc ? `予定: ${mc.name}?` : '予定の時間は?') : 'この時間は?';
+    const label = inSleep ? '寝ていた?' : pz ? `${pzName}だった?` : bz ? (bl ? `${bl}?` : mc ? `予定: ${mc.name}?` : '予定の時間は?') : 'この時間は?';
     const gb = el('button.blk.gap', { type: 'button', class: `blk gap${bz ? ' busy' : ''}`, style: { top: `${y(g.start)}px`, height: `${Math.max(4, y(g.end) - y(g.start))}px` }, title: `${mm(g.start % 1440)}〜${mm(g.end % 1440)}未記録${bz ? '(予定)' : ''}`,
-      onclick: () => entrySheet({ date, start: g.start, end: g.end, categoryId: guess && cats().some((c) => c.id === guess) ? guess : guessByHour(g.start), taskId: pz?.taskId && T()[pz.taskId] && !T()[pz.taskId].doneAt ? pz.taskId : null, title: `${mm(g.start % 1440)}〜${mm(g.end % 1440)}は${inSleep ? '寝ていた?' : pz ? `${pzName}だった?` : note ? `「${note}」?` : '何をしていた?'}`, busyKey: bk, busyAt: bz ? { start: bz.start, end: bz.end } : null, busyNote: note }, rerender) });
+      onclick: () => entrySheet({ date, start: g.start, end: g.end, categoryId: guess && cats().some((c) => c.id === guess) ? guess : guessByHour(g.start), taskId: pz?.taskId && T()[pz.taskId] && !T()[pz.taskId].doneAt ? pz.taskId : null, title: `${mm(g.start % 1440)}〜${mm(g.end % 1440)}は${inSleep ? '寝ていた?' : pz ? `${pzName}だった?` : bl ? `「${bl}」?` : '何をしていた?'}`, busyKey: bk, busyAt: bz ? { start: bz.start, end: bz.end } : null, busyNote: note }, rerender) });
     if (y(g.end) - y(g.start) >= 26) gb.append(el('span.blk-name', label));
     logLane.append(gb);
   };

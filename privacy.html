@@ -39,9 +39,10 @@
 <table>
 <thead><tr><th>権限</th><th>使うもの</th><th>読むもの・使い道</th></tr></thead>
 <tbody>
-<tr><td><code>calendar.freebusy</code></td><td>メリハリ</td><td>予定が入っている時間帯(開始と終了)だけを読み、カレンダーの画面に「予定の時間」として表示し、空き時間の計算に使います。予定の名前、場所、参加者、説明は読みません。読んだ時間帯は端末の中にだけ置き、Google ドライブにも送りません。カレンダーへの書き込みはしません。</td></tr>
+<tr><td><code>calendar.freebusy</code></td><td>メリハリ</td><td>予定が入っている時間帯(開始と終了)だけを読み、カレンダーの画面に「予定の時間」として表示し、空き時間の計算に使います。この権限では、予定の名前、場所、参加者、説明は読みません。読んだ時間帯は端末の中にだけ置き、Google ドライブにも送りません。カレンダーへの書き込みはしません。</td></tr>
 <tr><td><code>drive.appdata</code></td><td>メリハリ・merihari-watch</td><td>このアプリ専用の場所だけを読み書きします。利用者のほかのファイルには触れません。メリハリは、暗号化したデータのファイルと、端末 merihari-watch に渡す小さな暗号化ファイル(期限の近いタスク、自分で置いた予定、アシスタントの絵など)を置きます。merihari-watch は、その受け渡し用のファイルを読むだけです。</td></tr>
 <tr><td><code>calendar.events.readonly</code></td><td>merihari-watch</td><td>今日と明日の予定の名前と時刻を読み、端末の画面に表示するためだけに使います。読んだ内容は端末の中にだけ置き、ほかへ送りません。カレンダーへの書き込みはしません。</td></tr>
+<tr><td><code>calendar.events.readonly</code></td><td>メリハリ(設定で「予定の名前も読む」を入れた端末だけ)</td><td>主カレンダーの、今日から7日先までの予定の名前と時刻を読み、アプリの画面(時間の帯、今日のステージ、カレンダー)に予定の名前として表示するためだけに使います。場所、参加者、説明は読みません。読んだ名前は端末の中にだけ置き、Googleドライブにも、端末merihari-watchにも送りません。カレンダーへの書き込みはしません。設定を切にすると、端末に置いた名前を消します。</td></tr>
 </tbody>
 </table>
 <p>Google の API から受け取った情報の使用と、ほかのアプリへの転送は、<a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API サービスのユーザーデータに関するポリシー</a>(Limited Use の要件を含む)に従います。具体的には次のとおりです。</p>

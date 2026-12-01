@@ -49,7 +49,7 @@ import * as art from './art.js';
 import * as buddy from './buddy.js';
 import { TOPICS as HELP_TOPICS, TABS as HELP_TABS, FIRST as HELP_FIRST } from './ui-help.js'; // v0.70
 import { maybeBrief, openBrief, refreshTaskBadge } from './ui-brief.js';
-export const APP_VERSION = '0.118.0';
+export const APP_VERSION = '0.119.0';
 /** 更新履歴(v0.25: news.jsonに分離・レビューA-6。設定 › 更新履歴を開いたときだけ読む。版の上げ方: APP_VERSION・news.jsonの先頭・sw.jsのCACHEを同じコミットで) */
 export async function loadNews() { const r = await fetch('news.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('更新履歴を読めません'); return r.json(); }
 
@@ -260,7 +260,7 @@ if (ui.DEV) window.M = {
   ai,
   ui: { timeField: ui.timeField, keepFocus: ui.keepFocus, sheetJustClosed: ui.sheetJustClosed, sortable: ui.sortable },
   sync: { merge: sync.merge, mergeSettings: sync.mergeSettings, pruneTombstones: sync.pruneTombstones, encrypt: sync.encrypt, decrypt: sync.decrypt, readHint: sync.readHint, autoSyncDecision: sync.autoSyncDecision, parseFile: sync.parseFile, keyPlan: sync.keyPlan, cmpStamp: sync.cmpStamp, passIssue: sync.passIssue, attentionReasons: sync.attentionReasons },
-  google: { busyIntervalsForDate: google.busyIntervalsForDate, parseAuthHash: google.parseAuthHash, silentAuthUrl: google.silentAuthUrl, SCOPES: google.SCOPES },
+  google: { busyIntervalsForDate: google.busyIntervalsForDate, parseAuthHash: google.parseAuthHash, silentAuthUrl: google.silentAuthUrl, SCOPES: google.SCOPES, EVENTS_SCOPE: google.EVENTS_SCOPE, scopesFor: google.scopesFor, parseEvents: google.parseEvents, nameAt: google.nameAt },
   passkey: { wrap: passkey.wrap, unwrap: passkey.unwrap },
   store: { storageLevel: store.storageLevel, QUOTA_CHARS: store.QUOTA_CHARS, SCHEMA: store.SCHEMA, SCALAR_FIELDS: store.SCALAR_FIELDS, defaultTiles: store.defaultTiles, kindGroups: store.kindGroups, needsKindFilter: store.needsKindFilter, normalizeWeather: store.normalizeWeather, KIND_FILTER_MIN: store.KIND_FILTER_MIN, moveItem: store.moveItem, validatePlanBlock: store.validatePlanBlock, validateKiai: store.validateKiai, validateBgmPlay: store.validateBgmPlay, validateFeedMark: store.validateFeedMark, defaultSettings: store.defaultSettings, defaultData: store.defaultData, migrate: store.migrate, validateImport: store.validateImport, validateDiary: store.validateDiary, validateMoney: store.validateMoney, defaultMoneyCategories: store.defaultMoneyCategories, validateWant: store.validateWant, validateRecurring: store.validateRecurring, busyNoteKey: store.busyNoteKey, validateBusyNote: store.validateBusyNote, KEY: store.KEY, LOCAL_KEY: store.LOCAL_KEY, defaultLocal: store.defaultLocal, CATEGORY_KINDS: store.CATEGORY_KINDS, defaultKinds: store.defaultKinds, defaultCategories: store.defaultCategories, kindRole: store.kindRole, catRole: store.catRole, entryRole: store.entryRole, effectiveKind: store.effectiveKind, validateEntry: store.validateEntry, validateTask: store.validateTask, catKinds: store.catKinds },
 };

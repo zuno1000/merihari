@@ -13,7 +13,7 @@ import * as google from './google.js';
 import { FEATURES } from './features.js';
 import { dateKey, minuteOfDay, effectiveDay, windowFor, dayCut, addDays, parseDateKey, mm, hm, fmtMin } from './time.js';
 import { bubble } from './ui-buddy.js';
-import { catOf, startCategory, busyNoteOf, stopSheet } from './ui-today.js';
+import { catOf, startCategory, busyLabelOf, stopSheet } from './ui-today.js';
 import { startSheet as pomoStartSheet, pomoOn, runNow } from './ui-pomo.js';
 import { autoSync } from './sync.js';
 
@@ -37,7 +37,7 @@ function busyOf(date) {
 /** いまの様子: { n, dd(端末の控え), anchors, stages, a(次の予定まで) } */
 function view() {
   const n = now(), d = store.state.data, dd = dayOf(n.date);
-  const anchors = stage.anchorsOf({ date: n.date, busy: busyOf(n.date), plans: plan.planBlocksOf(d.planBlocks, n.date), settings: S(), noteOf: (st) => busyNoteOf(n.date, st), leads: dd.lead, leaves: dd.leave });
+  const anchors = stage.anchorsOf({ date: n.date, busy: busyOf(n.date), plans: plan.planBlocksOf(d.planBlocks, n.date), settings: S(), noteOf: (st) => busyLabelOf(n.date, st), leads: dd.lead, leaves: dd.leave });
   const stages = stage.stagesOf({ win: windowFor(S(), n.date), anchors, nowMin: n.min });
   return { n, dd, anchors, stages, a: stage.ahead(anchors, n.min) };
 }

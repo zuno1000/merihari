@@ -10,7 +10,7 @@
 
 ## 変えない約束(仕様書§2)
 画面はホーム / カレンダー / お金 / タスク / ふり返りの5タブ+設定(これ以上増やさない)・毎日の操作はワンタップ・主役は1つ・責めない・
-カレンダーはfree/busyのみ・Driveは端末側暗号化(パスフレーズはsessionStorage。v0.91から、そこから作った取り出せない鍵をIndexedDBに・トークンを期限までlocalStorageに覚える「静かに同期する」が既定で入 = F7-11)・提案はルールベース・外部依存はGISのみ。
+カレンダーは既定ではfree/busyのみ(v0.119・ユーザー判断: 設定 › Googleの「予定の名前も読む」を入れた端末だけ、`calendar.events.readonly`で主カレンダーの予定の名前と時刻も読む = F6-7。**読むだけ・名前は`local.busyCache.names`にだけ置き、Driveにも受け渡しファイルにもメモ(busyNotes)にも入れない**・場所や説明は読まない・既定の`SCOPES`は変えない)・Driveは端末側暗号化(パスフレーズはsessionStorage。v0.91から、そこから作った取り出せない鍵をIndexedDBに・トークンを期限までlocalStorageに覚える「静かに同期する」が既定で入 = F7-11)・提案はルールベース・外部依存はGISのみ。
 
 ## 技術
 - 素のHTML/CSS/JS(ES2020+)、ビルド無し、npm依存ゼロ。`js/`は役割別(main/store/time/plan/log/report/brief/next/pomo/quest/art/sleep/vocab/buddy/ext/jacket/rpg/watch/stage/month/thumb/ui-*/google/sync/bgm/feed)。
