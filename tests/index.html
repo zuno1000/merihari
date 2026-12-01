@@ -1386,6 +1386,10 @@ document.getElementById('app').addEventListener('load', async () => {
         const moj = await (await fetch('../js/month.js', { cache: 'no-store' })).text(), umo = await (await fetch('../js/ui-month.js', { cache: 'no-store' })).text(), uty5 = await (await fetch('../js/ui-today.js', { cache: 'no-store' })).text(), sw5 = await (await fetch('../sw.js', { cache: 'no-store' })).text();
         ok((moj.match(/^import /mg) || []).length === 1 && moj.includes("from './time.js'") && !/innerHTML/.test(moj + umo) && sw5.includes(`'./js/month.js'`) && sw5.includes(`'./js/ui-month.js'`) && uty5.includes('monthHome(rerender)') && !/tileGroup\([^)]*month/i.test(uty5), 'month.jsはtime.jsだけをimport・ホームは「今日やること」のいちばん上の行(タイルを足さない)');
       }
+      { // v0.120: 「出る時刻を預ける」のボタンとショートカットへの通知の頼みをやめた
+        const usg0 = await (await fetch('../js/ui-stage.js', { cache: 'no-store' })).text();
+        ok(!usg0.includes('shortcuts://') && !usg0.includes('notifyUrl') && !usg0.includes("'やめる'") && !/el\('button[^\n]*を預ける/.test(usg0) && usg0.includes('dd.held[a.key] = true') && usg0.includes('export function stageSheet(rerender)'), '今日のステージ(v0.120): 預けるボタンは無い(出る時刻は予定の行の欄に入れるだけ)');
+      }
       { // v0.119: Googleカレンダーの予定の名前(使う端末だけ・google.parseEvents / nameAt / scopesFor)
         const G9 = M.google, iso = (h, m = 0, d = 1) => new Date(2026, 11, d, h, m).toISOString();
         const ev9 = G9.parseEvents({ items: [{ summary: ' ゼミ  発表 ', start: { dateTime: iso(13) }, end: { dateTime: iso(14, 30) } }, { summary: '終日', start: { date: '2026-12-01' }, end: { date: '2026-12-02' } }, { summary: '取り消し', status: 'cancelled', start: { dateTime: iso(15) }, end: { dateTime: iso(16) } }, { summary: '空き扱い', transparency: 'transparent', start: { dateTime: iso(16) }, end: { dateTime: iso(17) } }, { start: { dateTime: iso(17) }, end: { dateTime: iso(18) } }, { summary: 'a'.repeat(100), start: { dateTime: iso(18) }, end: { dateTime: iso(19) } }, { summary: '歯医者', start: { dateTime: iso(13) }, end: { dateTime: iso(13, 30) } }, { summary: '逆', start: { dateTime: iso(20) }, end: { dateTime: iso(19) } }, null] });

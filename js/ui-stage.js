@@ -11,7 +11,7 @@ import * as next from './next.js';
 import * as pomo from './pomo.js';
 import * as google from './google.js';
 import { FEATURES } from './features.js';
-import { dateKey, minuteOfDay, effectiveDay, windowFor, dayCut, addDays, parseDateKey, mm, hm, fmtMin } from './time.js';
+import { dateKey, minuteOfDay, effectiveDay, windowFor, dayCut, addDays, mm, hm, fmtMin } from './time.js';
 import { bubble } from './ui-buddy.js';
 import { catOf, startCategory, busyLabelOf, stopSheet } from './ui-today.js';
 import { startSheet as pomoStartSheet, pomoOn, runNow } from './ui-pomo.js';
@@ -205,21 +205,11 @@ function bossPicker(st, cur, onPick) {
   });
 }
 
-/** ショートカットに出る時刻の通知を頼むURL(ポモドーロの通知を使っているときだけ)。無ければnull */
-function notifyUrl(date, a) {
-  const p = pomo.normalizePomo(S().pomo);
-  if (!FEATURES.POMO || !p.enabled || !p.notify) return null;
-  const t = new Date(parseDateKey(date).getTime() + a.leaveAt * 60000), z = (x) => String(x).padStart(2, '0');
-  if (t.getTime() <= Date.now()) return null;
-  const line = stage.notifyLine(`${t.getFullYear()}/${z(t.getMonth() + 1)}/${z(t.getDate())}`, `${z(t.getHours())}:${z(t.getMinutes())}`, a.anchor);
-  return `shortcuts://run-shortcut?name=${encodeURIComponent(p.shortcut)}&input=text&text=${encodeURIComponent(line)}`;
-}
-
 /**
- * 今日のステージ(F32-2〜5)のシート: アシスタントのひとこと → 次の予定(出る時刻・使える時間・準備と移動・出る時刻を預ける)→ 今日の3ステージ(使える時間とボス)→ いまのボスを15分だけ始める → ひと呼吸。
- * nav(テスト用)= 通知のURLを受け取る関数
+ * 今日のステージ(F32-2〜5)のシート: アシスタントのひとこと → 次の予定(出る時刻・使える時間・予定ごとの出る時刻の欄)→ 今日の3ステージ(使える時間とボス)→ いまのボスを15分だけ始める → ひと呼吸。
+ * v0.120(実機FB「預けるが機能しているか分からない・ボタンが大きく3ステージが見えにくい」): 「出る時刻を預ける」のボタンとショートカットへの通知の頼みはやめた(出る時刻は欄に入れるだけ。10分前になるとホームの帯が青くなる)
  */
-export function stageSheet(rerender, { nav = null } = {}) {
+export function stageSheet(rerender) {
   let close = () => {};
   const body = el('div.pm-fin.sg-sheet'), breath = breathBox();
   const tile = (k, val) => el('div.pm-tile', [el('span.pm-tk', k), el('b.pm-tv', val)]);
@@ -230,23 +220,11 @@ export function stageSheet(rerender, { nav = null } = {}) {
     const parts = [el('h2', '今日のステージ'), tp ? bubble(tp.key, tp.vars, tp.urgent ? 'worry' : 'base') : null];
     if (a && a.state === 'in') parts.push(el('p.muted', `いまは予定の時間です(${clock(a.anchor.start)}〜${clock(a.anchor.end)} ${a.anchor.name})。`));
     else if (a) {
-      const key = a.anchor.key, held = !!v.dd.held[key], sets = pomoOn() ? stage.fits(a.freeMin, p.work, p.rest) : 0;
-      const hold = (on) => {
-        const dd = dayOf(v.n.date);
-        if (on) dd.held[key] = true; else delete dd.held[key];
-        saveDay(dd);
-        const url = on ? notifyUrl(v.n.date, a) : null;
-        toast(on ? '出る時刻を預けました' : '預けるのをやめました');
-        draw();
-        if (url) { if (nav) nav(url); else location.href = url; }
-      };
+      const sets = pomoOn() ? stage.fits(a.freeMin, p.work, p.rest) : 0;
       parts.push(
         el('h3.help-h', '次の予定'),
         el('div.pm-tiles', [tile('出る時刻', clock(a.leaveAt)), tile('使える時間', fmtMin(a.freeMin)), sets ? tile('ポモドーロ', `${sets}セット`) : null].filter(Boolean)),
         el('div.sg-arows', v.anchors.filter((x) => x.start > v.n.min).slice(0, 3).map((x) => anchorRow(v, x, draw))),
-        held
-          ? el('div.row', [el('span.grow.sg-held', `✓ 預けてあります(${clock(a.leaveAt)}にホームで知らせます)`), el('button.btn.sm.ghost', { type: 'button', onclick: () => hold(false) }, 'やめる')])
-          : el('div.row', el('button.btn.primary.grow', { type: 'button', onclick: () => hold(true) }, `出る時刻(${clock(a.leaveAt)})を預ける`)),
         (a.state === 'soon' || a.state === 'leave') && o && store.entryRole(S(), o).work ? el('div.row', el('button.btn.grow', { type: 'button', onclick: () => { close(); stopSheet(o, rerender || (() => {})); } }, 'セーブして記録を終える')) : null,
       );
     }
