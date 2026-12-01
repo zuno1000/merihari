@@ -7,7 +7,7 @@
 // v0.25: ①ネットワークを待つのは最長 2 秒(超えたら手元のキャッシュから出す・取れたものは裏で入れ替える)。
 //        気合(F13)の「開いてすぐ押す」のため、電波の弱いところで起動が数秒止まらないように。
 //        ②index.html へのフォールバックは画面の遷移(navigate)だけ(レビュー A-3: JS/CSS に HTML が返って構文エラーになっていた)。
-const CACHE = 'merihari-v0.114.0';
+const CACHE = 'merihari-v0.115.0';
 const NET_TIMEOUT_MS = 2000;
 const ASSETS = [
   './', './index.html', './css/app.css', './manifest.webmanifest', './icon.svg', './icon-512.png', './news.json',
@@ -17,6 +17,7 @@ const ASSETS = [
   './js/rpg.js', './js/ui-rpg.js', // v0.98・F30: ステータス(試作)
   './js/watch.js', './js/ui-watch.js', // v0.103・F31: 端末(merihari-watch)への 受け渡し
   './js/stage.js', './js/ui-stage.js', // v0.106・F32: ステージと 出る時刻
+  './js/month.js', './js/ui-month.js', // v0.115・F35: 今月の習慣
   './js/ui-collect.js', // v0.109・F34: コレクション
   './js/thumb.js', './js/ui-thumb.js', // v0.107・F33: YouTube の サムネイル(画像は 入れない)
   './privacy.html', './css/privacy.css', // v0.106: プライバシーポリシー(アプリとは 別の ページ)

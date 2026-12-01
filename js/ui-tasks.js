@@ -10,6 +10,7 @@ import { el, clear, toast, sheet, confirmSheet, svg, timeField, keepFocus } from
 import * as store from './store.js';
 import * as plan from './plan.js';
 import { extSection } from './ui-ext.js'; // v0.96・F28: 外部のタスクリスト(既存の一覧とは分けた区画)
+import { monthTile } from './ui-month.js'; // v0.115・F35: 今月の習慣
 import { dateKey, addDays, minuteOfDay, weekday, fmtMin, fmtMinJa, fmtMD, effectiveDay, DAY_JA } from './time.js';
 import { startCategory, catOf, entrySheet, groupedChips } from './ui-today.js';
 import * as log from './log.js';
@@ -308,7 +309,7 @@ export function renderTasks(view, ctx, listKey = null) {
       : section('24時間以内が期限', todayList, tasks.some((t) => !t.doneAt) ? '24時間以内が期限のタスクはありません。' : '上の欄に書くと、ここに並びます。種類(タスク / 習慣 / やりたいこと / メモ)はあとからでも変えられます。', 'due-today'), // v0.47: 「今日が期限」・行は強く
     FEATURES.TASK_ESTIMATE ? null : section('1週間以内が期限', weekList, `1週間以内(${fmtMD(weekEnd)}まで)が期限のタスクはありません。`), // v0.47: 明日が期限の行はrow()が .due-tmrを付ける
     extSection(today, rerender),
-    el('section.group', [el('h2', 'リスト'), el('div.ltiles', LISTS.map(tile))]),
+    el('section.group', [el('h2', 'リスト'), el('div.ltiles', [...LISTS.map(tile), monthTile(rerender)].filter(Boolean))]),
   ].filter(Boolean));
 }
 const byDeadline = (a, b) => ((a.deadline || '9999') < (b.deadline || '9999') ? -1 : (a.deadline || '9999') > (b.deadline || '9999') ? 1 : 0);

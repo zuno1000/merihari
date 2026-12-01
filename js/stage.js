@@ -8,8 +8,8 @@ import { hm, mm, fmtMin } from './time.js';
 
 /** 準備と移動に足す余裕(分) */
 export const BUFFER_MIN = 10;
-/** 準備と移動の選び(分)と既定 */
-export const LEAD_CHOICES = Object.freeze([0, 15, 30, 45, 60, 90]);
+/** 準備と移動の選び(分)と既定。v0.115(実機FB「準備も含めると90分以上前に出ることがある」): 2時間・2時間30分・3時間を足した */
+export const LEAD_CHOICES = Object.freeze([0, 15, 30, 45, 60, 90, 120, 150, 180]);
 export const LEAD_DEFAULT = 30;
 /** 出る時刻の何分前から「そろそろ」と知らせるか */
 export const SOON_MIN = 10;
@@ -205,7 +205,9 @@ export function notifyLine(ymd, hmStr, anchor) {
 
 /**
  * ホームの時間の帯(v0.107・F32-10)の形(純関数): 今日のステージぜんぶを0〜100の横幅に。
- * 戻り値{ from, to, now(0〜100), blocks:[{ l, w, kind:'lead'|'busy' }](出る時刻〜始まり = lead / 予定の最中 = busy), marks:[{ id, name, l, w, state }] } | null(ステージが無い)
+ * 戻り値{ from, to, now(0〜100), blocks:[{ l, w, kind:'lead'|'busy' }](出る時刻〜始まり = lead / 予定の最中 = busy), marks:[{ id, name, l, w, state }], hi, ticks } | null(ステージが無い)
+ * v0.115(実機FB「色分けが分かりにくく、グラフの意図がぱっと見で分からない」): hi = { l, w } | null = 大きい数字が指している幅(いまから出る時刻まで。6時間以内に予定が無ければ、いまのステージの終わりか次の出る時刻まで。
+ *   予定の最中・出る時刻を過ぎた・ステージの外ではnull)。帯ではここだけを濃く塗る。ticks = [{ l, min }] = 帯の両端とステージの境の時刻(帯の下に書く目盛り)
  */
 export function barOf({ stages = [], anchors = [], nowMin = 0 } = {}) {
   const st = Array.isArray(stages) ? stages : [];
@@ -218,5 +220,13 @@ export function barOf({ stages = [], anchors = [], nowMin = 0 } = {}) {
     if (a.start > a.leaveAt && pc(a.start) > pc(a.leaveAt)) blocks.push({ l: pc(a.leaveAt), w: Math.round((pc(a.start) - pc(a.leaveAt)) * 10) / 10, kind: 'lead' });
     if (pc(a.end) > pc(a.start)) blocks.push({ l: pc(a.start), w: Math.round((pc(a.end) - pc(a.start)) * 10) / 10, kind: 'busy' });
   }
-  return { from, to, now: pc(nowMin), blocks, marks: st.map((s) => ({ id: s.id, name: s.name, l: pc(s.from), w: Math.round((pc(s.to) - pc(s.from)) * 10) / 10, state: s.state })) };
+  const a = ahead(anchors, nowMin), cur = st.find((s) => s.state === 'now') || null;
+  let hiTo = null;
+  if (a && (a.state === 'in' || a.state === 'leave')) hiTo = null;
+  else if (a && a.freeMin <= NEAR_MIN) hiTo = a.leaveAt;
+  else if (cur) hiTo = a ? Math.min(cur.to, a.leaveAt) : cur.to;
+  const hw = hiTo != null && nowMin >= from ? Math.round((pc(hiTo) - pc(nowMin)) * 10) / 10 : 0;
+  const hi = hw > 0 ? { l: pc(nowMin), w: hw } : null;
+  const ticks = [{ l: 0, min: from }, ...st.slice(1).map((s) => ({ l: pc(s.from), min: s.from })), { l: 100, min: to }];
+  return { from, to, now: pc(nowMin), hi, ticks, blocks, marks: st.map((s) => ({ id: s.id, name: s.name, l: pc(s.from), w: Math.round((pc(s.to) - pc(s.from)) * 10) / 10, state: s.state })) };
 }

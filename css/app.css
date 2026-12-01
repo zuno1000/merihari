@@ -2418,6 +2418,41 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 .sb-card.hot .sb-blk.busy{background:var(--on-accent)}
 .sb-card.hot .sb-blk.lead{background:repeating-linear-gradient(135deg,var(--on-accent) 0 3px,transparent 3px 6px)}
 .sb-card.hot .sb-mark.now.am,.sb-card.hot .sb-mark.now.pm,.sb-card.hot .sb-mark.now.night{color:var(--on-accent)}
+/* v0.115: 時間の帯を読みやすく(実機FB「色分けが分かりにくく、グラフの意図がぱっと見で分からない」): 色は3つだけ。大きい数字が指す幅 = 濃い緑(.sb-hi。数字の前の四角 .sb-key と同じ色)・
+   そのあとの空いている時間 = うすい緑・予定 = 橙(出る時刻〜始まりはうすい橙のべた塗り。斜線とグラデーションはやめた)・過ぎた分 = 地の色。帯の下に時刻の目盛り(.sb-tick) */
+:root{--sb-go:#2fae7b;--sb-go2:#cdeede;--sb-busy:#f0a35e;--sb-lead1:#f8d3ae}
+@media (prefers-color-scheme:dark){:root{--sb-go:#3fb98a;--sb-go2:#24483a;--sb-busy:#d98e4c;--sb-lead1:#7a5631}}
+.sb-free{background:var(--sb-go2)}
+.sb-hi{background:var(--sb-go)}
+.sb-blk.lead{background:var(--sb-lead1)}
+.sb-past{opacity:1}
+.sb-key{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:1px}
+.sb-key.free{background:var(--sb-go)}.sb-key.busy{background:var(--sb-busy)}
+.sb-tick{position:absolute;top:4px;font-size:10px;line-height:14px;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
+.sb-tick.l,.sb-tick.r{transform:none}
+.sb-card.hot .sb-hi{background:var(--on-accent)}
+.sb-card.hot .sb-free{background:color-mix(in srgb,var(--on-accent) 30%,transparent)}
+.sb-card.hot .sb-blk.lead{background:color-mix(in srgb,var(--on-accent) 60%,transparent)}
+.sb-card.hot .sb-tick{color:var(--on-accent)}
+/* v0.115・F35: 今月の習慣。ホームの行の下の日の点(.mo-strip: 済んだ日 = 緑・今日 = 輪・これから = うすく)と、シートのこよみ(.mo-cal) */
+.mo-home{border-top:1px solid var(--line)}
+.mo-home .fx-row{border-top:0;min-height:48px}
+.mo-strip{display:flex;gap:2px;padding:0 10px 10px 44px}
+.mo-dot{flex:1;max-width:9px;height:9px;border-radius:50%;background:var(--line)}
+.mo-dot.met{background:var(--sb-go)}
+.mo-dot.future{opacity:.45}
+.mo-dot.today{box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--fg)}
+.fx-rows .mo-ask{border-top:1px solid var(--line);text-align:left;padding-left:14px}
+.mo-name{margin:0;text-align:center;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.mo-count{margin:0;display:flex;align-items:baseline;justify-content:center;gap:4px;color:var(--muted);font-size:14px}
+.mo-count b{font-size:34px;line-height:1.1;color:var(--fg)}
+.mo-run{margin-left:10px}
+.mo-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px 4px;justify-items:center;margin:4px 0}
+.mo-w{font-size:11px;color:var(--muted)}
+.mo-day{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;background:var(--bg);color:var(--fg)}
+.mo-day.met{background:var(--sb-go);color:#fff;font-weight:700}
+.mo-day.future{background:none;color:var(--muted);opacity:.6}
+.mo-day.today{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--fg)}
 .rp-vline{--rp-hp:#d2553f;--rp-mp:#3f7fd2;--track:var(--bg);display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;width:100%;min-height:36px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font:inherit;text-align:left;padding:8px 2px 0;cursor:pointer}
 .rp-vline .rp-vlv{font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .rp-vline .rp-sm{display:grid;grid-template-columns:auto minmax(0,1fr) 26px;align-items:center;gap:6px;font-size:12px;color:var(--muted)}

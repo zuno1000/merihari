@@ -1,6 +1,8 @@
 // merihari ─ features.js: 機能の切替(v0.26)。消した機能を「容易に復活できる」ように、呼び出し側はFEATURESを見るだけにする。
 // 値をtrueにすればコードを足さずに戻る。設計の芯(仕様書§2)は変えない。テストからM.featuresで見える。
 export const FEATURES = Object.freeze({
+  /** v0.115・F35(ユーザー要望「今月の目標のような感じで、習慣化をサポートしてほしい」): 今月の習慣。隔離した実装: js/month.js・js/ui-month.jsと、ホームの「今日やること」のいちばん上の行・タスクのタブのリストの1行・アシスタントの場面3つ・settings.monthだけ。falseでどれも出ない */
+  MONTH: true,
   /** v0.107・F33(ユーザー要望「YouTubeの動画のサムネイルを高画質で取りたい」): サムネイル。隔離した実装: js/thumb.js・js/ui-thumb.jsと、「今日のお楽しみ」のシートのタイル1つだけ(何も保存しない)。falseで出ない */
   THUMB: true,
   /** v0.106・F32(ユーザー要望「予定が1つあるだけで1日がつぶれるのをアプリの側から防ぐ」): ステージと出る時刻。隔離した実装: js/stage.js・js/ui-stage.jsと、ホームの「今日やること」の1行・アシスタントの場面4つ・記録を終えるときのセーブの欄・設定の1項目・settings.stage・local.stageだけ。falseでどれも出ない */

@@ -30,6 +30,7 @@ import { drinkBrief } from './ui-drinks.js'; // v0.86・F19-15: 日報の「今�
 import { vocabTopic } from './ui-vocab.js'; // v0.85・F27: 英単語の声かけ
 import { rpgTopic, rpgOn, rpgSheet } from './ui-rpg.js'; // v0.102・F30-12: ステータスのLvが上がった知らせ
 import { stageTopic } from './ui-stage.js'; // v0.106・F32: 予定の手前の使える時間・出る時刻・新しい区切り
+import { monthTopic } from './ui-month.js'; // v0.115・F35: 今月の習慣
 import { runNow } from './ui-pomo.js'; // v0.73: タイマーの間は作業中 / 休憩中として話す
 
 const S = () => store.state.data.settings;
@@ -131,7 +132,7 @@ function homeState() {
   // v0.76: 習慣の声かけ(昨日ひと休み / ぜんぶ済み / 夜にまだ)はここからアシスタントが言う(ホームの「今日がんばること」の1行はやめた)
   const hs = plan.goals(d.tasks, d.entries, n.date, n.min, { chunk: plan.chunkOf(s) }).filter((g) => (g.kind === 'daily' || g.kind === 'weekly') && d.tasks[g.taskId]).map((g) => ({ task: d.tasks[g.taskId], stats: plan.habitStats(d.tasks[g.taskId], d.entries, n.date) }));
   const habit = hs.length ? plan.habitNudgeInfo(hs, n.min, windowFor(s, n.date)?.end ?? null) : null;
-  return { min: n.min, open, idleMin, habit, due: plan.dueTasks(d.tasks, n.date, d.entries).count, quest: q || null, art: a || null, postcard: a && a.postcard ? { place: a.postcard } : null, idleOn: B().idle, sleep: sleepTopic(), vocab: vocabTopic(), rpg: rpgTopic(), stage: stageTopic(), hint: homeHint };
+  return { min: n.min, open, idleMin, habit, due: plan.dueTasks(d.tasks, n.date, d.entries).count, quest: q || null, art: a || null, postcard: a && a.postcard ? { place: a.postcard } : null, idleOn: B().idle, sleep: sleepTopic(), vocab: vocabTopic(), rpg: rpgTopic(), stage: stageTopic(), month: monthTopic(), hint: homeHint };
 }
 
 /** 吹き出し(顔+名前+1行)。ブリーフィング(日報)の各ページの先頭にも使う。止めていればnull */

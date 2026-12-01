@@ -39,6 +39,7 @@ const STALE_MIN = 180;
 import * as stage from './stage.js'; // v0.106・F32
 import { openStatus } from './ui-buddy.js'; // v0.108: アシスタントの顔 → ステータス
 import { stageBar, resumeHint, saveField } from './ui-stage.js'; // v0.106・F32: ステージと出る時刻
+import { monthHome } from './ui-month.js'; // v0.115・F35: 今月の習慣
 const S = () => store.state.data.settings;
 const E = () => store.state.data.entries;
 const T = () => store.state.data.tasks;
@@ -632,7 +633,9 @@ function focusBox(n, rerender, ctx) {
   const gs = plan.goals(T(), E(), n.date, n.min, { chunk: plan.chunkOf(S()) }).filter((g) => (g.kind === 'daily' || g.kind === 'weekly') && T()[g.taskId]);
   const habits = gs.map((g) => ({ g, task: T()[g.taskId], stats: plan.habitStats(T()[g.taskId], E(), n.date) }));
   const nudge = habits.length && !buddyOn() ? plan.habitNudge(habits, n.min, windowEndOf(n.date)) : null; // v0.76: 声かけはアシスタントが言う(ui-buddy.homeStateのhabit)。止めているときだけここに1行
+  const mh = monthHome(rerender); // v0.115・F35: 今月の習慣は、いちばん上の行に(下に今月の日の点)。習慣の並びには出さない
   for (const { g, task: t, stats: st } of habits) {
+    if (mh && mh.kind === 'on' && mh.taskId === t.id) continue;
     const span = g.kind === 'weekly' ? '今週' : '今日', unit = g.kind === 'weekly' ? '週' : '日';
     const meta = [
       g.targetMin == null ? `${span}は${g.checked ? '済' : 'まだ'}` : `${span}${fmtMinJa(g.doneMin)} / ${fmtMinJa(g.targetMin)}${g.checked ? '・済' : ''}`,
@@ -657,6 +660,8 @@ function focusBox(n, rerender, ctx) {
   });
   const rest = Math.max(0, all.length - TASK_MAX) + Math.max(0, rows.length - ROW_MAX);
   rows.length = Math.min(rows.length, ROW_MAX);
+  if (mh && mh.kind === 'on') rows.unshift(el('div.mo-home', [line({ cls: mh.checked ? ' done' : ' today', on: mh.checked, checkLabel: `${mh.name}を${mh.checked ? '今日の済みから外す' : '今日は済んだことにする'}`, onCheck: mh.onCheck, name: mh.name, meta: mh.meta, tag: '今月', open: mh.open, openLabel: `${mh.name}(今月の習慣を開く)` }), mh.strip]));
+  else if (mh && mh.kind === 'ask') rows.unshift(el('button.fx-rest.mo-ask', { type: 'button', onclick: mh.open }, '今月の習慣を1つ決める ›'));
   if (rest > 0) rows.push(el('button.fx-rest', { type: 'button', onclick: () => ctx.go('tasks') }, `ほか${rest}件 ›`));
   return el('section.group.focus-box', [
     el('h2', '今日やること'),

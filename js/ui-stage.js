@@ -84,8 +84,8 @@ export function stageBar(rerender) {
   const v = view(), a = v.a, bar = stage.barOf({ stages: v.stages, anchors: v.anchors, nowMin: v.n.min });
   if (!bar) return null;
   const cur = stage.currentStage(v.stages);
-  let big = '', sub = '', hot = false;
-  if (a && a.state === 'in') { big = '予定の時間'; sub = `〜${clock(a.anchor.end)}`; }
+  let big = '', sub = '', hot = false, sw = bar.hi ? 'free' : '';
+  if (a && a.state === 'in') { big = '予定の時間'; sub = `〜${clock(a.anchor.end)}`; sw = 'busy'; }
   else if (a && (a.state === 'soon' || a.state === 'leave')) { big = `出る時刻${clock(a.leaveAt)}`; sub = `予定は${clock(a.anchor.start)}`; hot = true; }
   else if (a && a.freeMin <= stage.NEAR_MIN) { big = `使える${fmtMin(a.freeMin)}`; sub = `${clock(a.leaveAt)}に出る → ${clock(a.anchor.start)}`; }
   else if (cur) { big = cur.state === 'now' ? `あと${fmtMin(cur.leftMin)}` : `${clock(cur.from)}から`; sub = `${cur.name}のステージ`; }
@@ -93,17 +93,21 @@ export function stageBar(rerender) {
   const pct = (x) => `${x}%`;
   const track = el('div.sb-track', { 'aria-hidden': 'true' }, [
     el('i.sb-free', { style: { left: pct(bar.now) } }),
+    bar.hi ? el('i.sb-hi', { style: { left: pct(bar.hi.l), width: pct(bar.hi.w) } }) : null, // v0.115: 大きい数字が指す幅だけを濃く
     ...bar.blocks.map((b) => el('i', { class: `sb-blk ${b.kind}`, style: { left: pct(b.l), width: pct(b.w) } })),
     el('i.sb-past', { style: { width: pct(bar.now) } }),
     ...bar.marks.slice(1).map((m) => el('i.sb-sep', { style: { left: pct(m.l) } })),
     bar.now > 0 && bar.now < 100 ? el('i.sb-now', { style: { left: pct(bar.now) } }) : null,
   ].filter(Boolean));
-  const marks = el('div.sb-marks', { 'aria-hidden': 'true' }, bar.marks.map((m) => {
+  // v0.115: 帯の下に時刻の目盛り(両端とステージの境)。幅のせまいステージは印を出さず、となりと近すぎる目盛りはとばす
+  const NARROW = 26, last = bar.ticks.length - 1;
+  const ticks = bar.ticks.filter((t, i) => i === 0 || i === last || (t.l >= NARROW / 2 && t.l <= 100 - NARROW / 2)).map((t) => el('span', { class: `sb-tick${t.l === 0 ? ' l' : t.l === 100 ? ' r' : ''}`, style: t.l === 0 ? { left: '0' } : t.l === 100 ? { right: '0' } : { left: pct(t.l) } }, clock(t.min)));
+  const marks = el('div.sb-marks', { 'aria-hidden': 'true' }, [...bar.marks.filter((m) => m.w >= NARROW).map((m) => {
     const st = v.stages.find((x) => x.id === m.id), b = v.dd.boss[m.id] || null, done = b && st ? bossDone(v, st).done : false;
     return el('span', { class: `sb-mark ${m.state} ${m.id}`, style: { left: pct(m.l), width: pct(m.w) } }, [STAGE_ICON[m.id](), b ? el('span', { class: `sb-boss${done ? ' done' : ''}` }, done ? '✓' : next.glyphOf(bossName(b))) : null].filter(Boolean));
-  }));
+  }), ...ticks]);
   return el('button.sb-card', { type: 'button', class: `sb-card${hot ? ' hot' : ''}`, 'aria-label': `${big}。${sub}(今日のステージを開く)`, onclick: () => stageSheet(rerender) }, [
-    el('span.sb-top', [el('b.sb-big', big), el('span.sb-sub', sub)]), track, marks,
+    el('span.sb-top', [el('b.sb-big', [sw && !hot ? el('i', { class: `sb-key ${sw}`, 'aria-hidden': 'true' }) : null, big].filter(Boolean)), el('span.sb-sub', sub)]), track, marks,
   ]);
 }
 
@@ -188,7 +192,7 @@ export function stageSheet(rerender, { nav = null } = {}) {
         el('h3.help-h', '次の予定'),
         el('p.sg-anchor', `${clock(a.anchor.start)}〜${clock(a.anchor.end)} ${a.anchor.name}`),
         el('div.pm-tiles', [tile('出る時刻', clock(a.leaveAt)), tile('使える時間', fmtMin(a.freeMin)), sets ? tile('ポモドーロ', `${sets}セット`) : null].filter(Boolean)),
-        el('div.field', [el('span.label', '準備と移動'), el('div.chips.small', { role: 'group', 'aria-label': '準備と移動の時間' }, stage.LEAD_CHOICES.map((m) => el('button.chip.sm2', { type: 'button', class: `chip sm2${m === a.anchor.lead ? ' on' : ''}`, 'aria-pressed': m === a.anchor.lead ? 'true' : 'false', onclick: () => setLead(m) }, m ? `${m}分` : 'なし')))]),
+        el('div.field', [el('span.label', '準備と移動'), el('div.chips.small', { role: 'group', 'aria-label': '準備と移動の時間' }, stage.LEAD_CHOICES.map((m) => el('button.chip.sm2', { type: 'button', class: `chip sm2${m === a.anchor.lead ? ' on' : ''}`, 'aria-pressed': m === a.anchor.lead ? 'true' : 'false', onclick: () => setLead(m) }, m ? fmtMin(m) : 'なし')))]),
         el('p.muted.small', `出る時刻 = 予定の始まり − 準備と移動 − 余裕の${stage.BUFFER_MIN}分。出る時刻までは、予定のことを覚えておかなくて済むようにここで預かります。`),
         held
           ? el('div.row', [el('span.grow.sg-held', `✓ 預けてあります(${clock(a.leaveAt)}にホームで知らせます)`), el('button.btn.sm.ghost', { type: 'button', onclick: () => hold(false) }, 'やめる')])
@@ -228,7 +232,7 @@ export function stageSheet(rerender, { nav = null } = {}) {
   close = sheet((c) => { close = c; draw(); return [body]; }, () => { if (rerender) rerender(); });
 }
 
-export const stageSummary = () => { const c = C(); return c.enabled ? `使う・準備と移動${c.lead ? `${c.lead}分` : 'なし'}` : '使わない'; };
+export const stageSummary = () => { const c = C(); return c.enabled ? `使う・準備と移動${c.lead ? fmtMin(c.lead) : 'なし'}` : '使わない'; };
 /** 設定 › ステージと出る時刻 */
 export function sectionStage(rerender) {
   const c = C();
@@ -237,7 +241,7 @@ export function sectionStage(rerender) {
     el('h2', 'ステージと出る時刻'),
     el('p.muted.small', '予定が1つあるだけで、その前後の時間がつぶれてしまうのを防ぎます。ホームの「今日やること」に1行出て、次の予定のために出る時刻とそれまでに使える時間、朝・昼・夜のステージとボスが分かります。予定は、Googleカレンダーの予定の時間と、自分で置いた予定のうち作業でないもの・「決まった作業」(授業やバイト)です。'),
     el('label.row.field', [el('input', { type: 'checkbox', checked: c.enabled, onchange: (e) => set({ enabled: e.target.checked }) }), el('span', 'ホームの行とアシスタントの声かけを出す')]),
-    el('div.field', [el('span.label', '準備と移動(いつもの)'), el('div.chips.small', { role: 'group', 'aria-label': '準備と移動の時間(いつもの)' }, stage.LEAD_CHOICES.map((m) => el('button.chip.sm2', { type: 'button', class: `chip sm2${m === c.lead ? ' on' : ''}`, 'aria-pressed': m === c.lead ? 'true' : 'false', onclick: () => set({ lead: m }) }, m ? `${m}分` : 'なし')))]),
+    el('div.field', [el('span.label', '準備と移動(いつもの)'), el('div.chips.small', { role: 'group', 'aria-label': '準備と移動の時間(いつもの)' }, stage.LEAD_CHOICES.map((m) => el('button.chip.sm2', { type: 'button', class: `chip sm2${m === c.lead ? ' on' : ''}`, 'aria-pressed': m === c.lead ? 'true' : 'false', onclick: () => set({ lead: m }) }, m ? fmtMin(m) : 'なし')))]),
     el('p.muted.small', `出る時刻は、予定の始まりから準備と移動と余裕の${stage.BUFFER_MIN}分を引いた時刻です。予定ごとの長さは「今日のステージ」のシートで変えられます(その日だけ・この端末だけ)。ボスと「預けた」印もこの端末だけが覚えます。`),
     el('p.muted.small', '記録を終えるときの「次はここから(セーブ)」と、タスクの「最初の一歩」は、この設定に関わらず使えます。'),
   ]);
