@@ -1391,8 +1391,8 @@ document.getElementById('app').addEventListener('load', async () => {
         const sh1 = usg1.slice(usg1.indexOf('export function stageHomeRow('), usg1.indexOf('export function stageHomeRow(') + 2600);
         ok(sh1.includes("v.stages.find((s) => s.state === 'now')") && sh1.includes('plannedMin: stage.BITE_MIN') && sh1.includes('completeTask(liveTask)') && !sh1.includes('doneAt =') && uty1.includes('if (sh) rows.unshift(sh.node);') && uty1.includes('sh.taskId === t.id')
           && uty1.indexOf('if (sh) rows.unshift(sh.node);') > uty1.indexOf("rows.unshift(el('div.mo-home'"), 'ホームの「今日やること」のいちばん上はいまのステージのボス(15分で始める・ボスにしたタスクは下に重ねて出さない・タスクの完了はui-todayの側で書く)');
-        const v1 = css1.slice(css1.lastIndexOf('/* v0.121: 時間の帯は'));
-        ok(/--sb-busy:#9aa3ad/.test(v1) && /--sb-go:#1fa463/.test(v1) &&css1.lastIndexOf('.sb-past{background:var(--card);opacity:1}') > 0 && !/sb-blk\.lead\{background:repeating/.test(css1.slice(css1.lastIndexOf('/* v0.115: 時間の帯を読みやすく'))), '時間の帯(v0.121): 色が付くのは空いている時間だけ(緑)・予定は灰色・過ぎた分は塗らない');
+        const v2 = css1.slice(css1.lastIndexOf('/* v0.122: 時間の帯は白い地に'));
+        ok(v2.includes('.sb-hi{background:var(--sb-free)}') && v2.includes('.sb-blk.busy,.sb-blk.lead{background:var(--card)}') && /--sb-free:#2f6fd0/.test(v2) && css1.lastIndexOf('.sb-past{background:var(--card);opacity:1}') > 0 && !/sb-blk\.lead\{background:repeating/.test(css1.slice(css1.lastIndexOf('/* v0.115: 時間の帯を読みやすく'))), '時間の帯(v0.122): 白い地に、空いている時間だけを青で(予定・出る時刻〜予定・過ぎた分は塗らない)');
       }
       { // v0.120: 「出る時刻を預ける」のボタンとショートカットへの通知の頼みをやめた
         const usg0 = await (await fetch('../js/ui-stage.js', { cache: 'no-store' })).text();

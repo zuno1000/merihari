@@ -49,7 +49,7 @@ import * as art from './art.js';
 import * as buddy from './buddy.js';
 import { TOPICS as HELP_TOPICS, TABS as HELP_TABS, FIRST as HELP_FIRST } from './ui-help.js'; // v0.70
 import { maybeBrief, openBrief, refreshTaskBadge } from './ui-brief.js';
-export const APP_VERSION = '0.121.0';
+export const APP_VERSION = '0.122.0';
 /** 更新履歴(v0.25: news.jsonに分離・レビューA-6。設定 › 更新履歴を開いたときだけ読む。版の上げ方: APP_VERSION・news.jsonの先頭・sw.jsのCACHEを同じコミットで) */
 export async function loadNews() { const r = await fetch('news.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('更新履歴を読めません'); return r.json(); }
 

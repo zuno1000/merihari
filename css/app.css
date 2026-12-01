@@ -2494,6 +2494,16 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 .sb-card.hot .sb-blk.busy{background:color-mix(in srgb,var(--on-accent) 45%,transparent)}
 .sb-card.hot .sb-blk.lead{background:color-mix(in srgb,var(--on-accent) 25%,transparent)}
 .sb-card.hot .sb-free{background:color-mix(in srgb,var(--on-accent) 70%,transparent)}
+/* v0.122: 時間の帯は白い地に、空いている時間だけを青で(ユーザー指定「白背景にし、空いている時間を青、予定や出る時刻で埋まっている時間を白に」)。
+   青 = 空いている時間(いまから出る時刻までを濃く・そのあとは同じ青のうすい色)。予定・出る時刻〜予定・過ぎた分は、どれも地の色のまま(塗らない)。緑(--sb-go)は今月の習慣の点と ✓ だけに使う */
+:root{--sb-free:#2f6fd0;--sb-free2:#a9c6f0}
+@media (prefers-color-scheme:dark){:root{--sb-free:#5b93e6;--sb-free2:#2c4a78}}
+.sb-hi{background:var(--sb-free)}
+.sb-free{background:var(--sb-free2)}
+.sb-blk.busy,.sb-blk.lead{background:var(--card)}
+.sb-key.free{background:var(--sb-free)}
+.sb-key.busy{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--muted)}
+.sb-card.hot .sb-blk.busy,.sb-card.hot .sb-blk.lead,.sb-card.hot .sb-past{background:var(--accent);opacity:1}
 /* v0.121・F32-16: ホームの「今日やること」のいちばん上 = いまのステージのボス(.sg-home)。右の「▶ 15分」で始める。まだなら決める行(.sg-homeask) */
 .sg-home .sg-hleft{width:44px;align-self:stretch;display:flex;align-items:center;justify-content:center;flex:none}
 .sg-hico{position:static;opacity:1;display:inline-flex}
