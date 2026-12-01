@@ -2504,6 +2504,10 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 .sb-key.free{background:var(--sb-free)}
 .sb-key.busy{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--muted)}
 .sb-card.hot .sb-blk.busy,.sb-card.hot .sb-blk.lead,.sb-card.hot .sb-past{background:var(--accent);opacity:1}
+/* v0.123: 出る時刻の10分前から予定の始まりまで、札ぜんたいを青く塗っていた(.hot)のをやめた(実機FB「いまだに青背景」。出る時刻を早めに入れると、長いあいだ青いままになる)。白い地のまま、大きい文字だけ色を替える(.due) */
+:root{--sb-due:#c8502e}
+@media (prefers-color-scheme:dark){:root{--sb-due:#f08a66}}
+.sb-card.due .sb-big{color:var(--sb-due)}
 /* v0.121・F32-16: ホームの「今日やること」のいちばん上 = いまのステージのボス(.sg-home)。右の「▶ 15分」で始める。まだなら決める行(.sg-homeask) */
 .sg-home .sg-hleft{width:44px;align-self:stretch;display:flex;align-items:center;justify-content:center;flex:none}
 .sg-hico{position:static;opacity:1;display:inline-flex}

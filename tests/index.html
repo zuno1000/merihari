@@ -1386,6 +1386,10 @@ document.getElementById('app').addEventListener('load', async () => {
         const moj = await (await fetch('../js/month.js', { cache: 'no-store' })).text(), umo = await (await fetch('../js/ui-month.js', { cache: 'no-store' })).text(), uty5 = await (await fetch('../js/ui-today.js', { cache: 'no-store' })).text(), sw5 = await (await fetch('../sw.js', { cache: 'no-store' })).text();
         ok((moj.match(/^import /mg) || []).length === 1 && moj.includes("from './time.js'") && !/innerHTML/.test(moj + umo) && sw5.includes(`'./js/month.js'`) && sw5.includes(`'./js/ui-month.js'`) && uty5.includes('monthHome(rerender)') && !/tileGroup\([^)]*month/i.test(uty5), 'month.jsはtime.jsだけをimport・ホームは「今日やること」のいちばん上の行(タイルを足さない)');
       }
+      { // v0.123: 出る時刻が近いときも、時間の帯の札は白い地のまま
+        const usg3 = await (await fetch('../js/ui-stage.js', { cache: 'no-store' })).text(), css3 = await (await fetch('../css/app.css', { cache: 'no-store' })).text();
+        ok(!/sb-card\$\{hot \? ' hot'/.test(usg3) && usg3.includes("`sb-card${hot ? ' due' : ''}`") && css3.includes('.sb-card.due .sb-big{color:var(--sb-due)}') && !/\.sb-card\.due\{[^}]*background/.test(css3), '時間の帯の札(v0.123): 出る時刻が近い / 過ぎたときも地の色は替えない(大きい文字の色だけ)');
+      }
       { // v0.121: ホームのいちばん上にいまのステージのボス・時間の帯は空いている時間だけに色
         const usg1 = await (await fetch('../js/ui-stage.js', { cache: 'no-store' })).text(), uty1 = await (await fetch('../js/ui-today.js', { cache: 'no-store' })).text(), css1 = await (await fetch('../css/app.css', { cache: 'no-store' })).text();
         const sh1 = usg1.slice(usg1.indexOf('export function stageHomeRow('), usg1.indexOf('export function stageHomeRow(') + 2600);

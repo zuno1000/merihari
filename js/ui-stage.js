@@ -106,7 +106,8 @@ export function stageBar(rerender) {
     const st = v.stages.find((x) => x.id === m.id), b = v.dd.boss[m.id] || null, done = b && st ? bossDone(v, st).done : false;
     return el('span', { class: `sb-mark ${m.state} ${m.id}`, style: { left: pct(m.l), width: pct(m.w) } }, [STAGE_ICON[m.id](), b ? el('span', { class: `sb-boss${done ? ' done' : ''}` }, done ? '✓' : next.glyphOf(bossName(b))) : null].filter(Boolean));
   }), ...ticks]);
-  return el('button.sb-card', { type: 'button', class: `sb-card${hot ? ' hot' : ''}`, 'aria-label': `${big}。${sub}(今日のステージを開く)`, onclick: () => stageSheet(rerender) }, [
+  return el('button.sb-card', { type: 'button', class: `sb-card${hot ? ' due' : ''}`, // v0.123: 出る時刻が近い / 過ぎたときも白い地のまま(札ぜんたいを青くするのをやめた。大きい文字の色だけ替える)
+    'aria-label': `${big}。${sub}(今日のステージを開く)`, onclick: () => stageSheet(rerender) }, [
     el('span.sb-top', [el('b.sb-big', [sw && !hot ? el('i', { class: `sb-key ${sw}`, 'aria-hidden': 'true' }) : null, big].filter(Boolean)), el('span.sb-sub', sub)]), track, marks,
   ]);
 }
