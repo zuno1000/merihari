@@ -34,7 +34,7 @@ const ctx = () => ({ now: Date.now(), nowISO: store.nowISO(), date: today().date
 const saveRecs = (recs) => { store.state.data.vocab = recs; store.save(); };
 const saveConf = (next) => { S().vocab = next; store.touchSettings(); autoSync(); };
 export const vocabOn = () => FEATURES.VOCAB && !!store.state.data.meta.setupAt && C().enabled;
-export const vocabSummary = () => { if (!C().enabled) return '使わない'; const q = vocab.quick(R(), Date.now()); return `有効・1回${C().n}問${q.seen ? `・覚えた${q.mastered}語` : ''}`; };
+export const vocabSummary = () => { if (!C().enabled) return '使わない'; const q = vocab.quick(R(), Date.now()); return `有効・1日${C().daily}問・1回${C().n}問${q.seen ? `・覚えた${q.mastered}語` : ''}`; };
 
 let words = null, loading = null;
 /** 単語帳を読む(1度だけ) */
@@ -48,15 +48,20 @@ function loadWords() {
 export function vocabTopic() {
   if (!vocabOn()) return null;
   const n = today();
-  return vocab.topic(vocab.quick(R(), Date.now()), vocab.dayOf(R(), n.date), n.min, C().n);
+  return vocab.quotaTopic(quotaNow(n)); // v0.118: 今日のぶんがあと何問・何分か(復習がたまった数だけを言うのをやめた)
 }
+/** 今日のぶん(1日のめやすに対して、あと何問か) */
+export function quotaNow(n = today()) { return vocab.quota(vocab.quick(R(), Date.now()), vocab.dayOf(R(), n.date), C().daily); }
+/** その日に1日のめやすへ届いたか(今月の習慣に英単語をえらんだときの判定・ui-month) */
+export const vocabMetOn = (date) => vocab.dayOf(R(), date).n >= C().daily;
+export const vocabDaily = () => C().daily;
 const BOOK = (cls) => svg('svg', { class: cls, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [svg('path', { d: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20M9 8h7M9 12h5' })]);
 const GEAR = () => svg('svg', { class: 'vc-gearico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [svg('circle', { cx: 12, cy: 12, r: 3 }), svg('path', { d: 'M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z' })]); // ホームの設定の歯車と同じ形
 const SPEAKER = () => svg('svg', { class: 'vc-spk', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [svg('path', { d: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11' })]);
 /** ホームのタイル(いま知りたいこと): 復習の数 / 今日解いた数。タップで学習のシート。使っていなければnull */
 export function vocabTile(rerender = null) {
   if (!vocabOn()) return null;
-  const n = today(), t = vocab.tileText(vocab.quick(R(), Date.now()), vocab.dayOf(R(), n.date), vocab.streak(R(), n.date));
+  const n = today(), t = vocab.quotaTile(quotaNow(n), vocab.streak(R(), n.date));
   return el('button.qtile.vc', { type: 'button', class: `qtile vc${t.hot ? ' hot' : ''}`, 'aria-label': `英単語(${t.v}・${t.k})`, onclick: () => vocabSheet(rerender) }, [el('span.qt-icowrap', BOOK('qt-ico')), el('span.qt-v', t.v), el('span.qt-k', t.k)]);
 }
 
@@ -216,10 +221,11 @@ export function vocabSheet(rerender = null, first = 'study') {
   };
   const begin = (focus = null) => {
     if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
-    set = { n: focus ? focus.length : C().n, i: 0, ok: 0, first: 0, up: 0, got: 0, missed: [], cur: null, tag: null, opts: [], picked: null, recent: [], done: false, myNew: 0, queue: [], focus: focus ? focus.slice() : null, isFocus: !!focus, revealed: true, doneTurn: turnOf('vocab_done') };
+    const ql = quotaNow().left; // v0.118: おまかせのときは、今日のぶんの残りでちょうど終わる長さに
+    set = { n: focus ? focus.length : lastMode === 'auto' && ql > 0 ? Math.min(C().n, ql) : C().n, i: 0, ok: 0, first: 0, up: 0, got: 0, missed: [], cur: null, tag: null, opts: [], picked: null, recent: [], done: false, myNew: 0, queue: [], focus: focus ? focus.slice() : null, isFocus: !!focus, revealed: true, doneTurn: turnOf('vocab_done') };
     next();
     combo = 0;
-    const t = !focus && lastMode === 'auto' && answered === 0 ? vocabTopic() : null; // 開いて最初の1回はホームと同じ話題(復習がたまっている / 今日はまだ)
+    const t = !focus && lastMode === 'auto' && answered === 0 ? vocabTopic() : null; // 開いて最初の1回はホームと同じ話題(今日のぶんはあと何問)
     if (!set.cur || focus) talk = null; else if (t) comment(t.key, t.vars); else comment('vocab_start', { n: set.n });
   };
   const finish = () => { set.done = true; autoSync(); };
@@ -281,6 +287,8 @@ export function vocabSheet(rerender = null, first = 'study') {
         el('div.chips.small', { role: 'group', 'aria-label': '出題の向き' }, vocab.DIRS.map((d) => chip(vocab.DIR_LABEL[d], c.dir === d, () => put({ dir: d })))),
         el('h3.help-h', '自動で次へ'),
         el('div.chips.small', { role: 'group', 'aria-label': '自動で次へ' }, vocab.AUTO_CHOICES.map((ms) => chip(vocab.AUTO_LABEL[ms], c.auto === ms, () => put({ auto: ms })))),
+        el('h3.help-h', '1日のめやす'),
+        el('div.chips.small', { role: 'group', 'aria-label': '1日のめやす' }, vocab.DAILY_CHOICES.map((n) => chip(`${n}問`, c.daily === n, () => put({ daily: n })))),
         el('h3.help-h', '1回の問題数'),
         el('div.chips.small', { role: 'group', 'aria-label': '1回の問題数' }, vocab.SET_CHOICES.map((n) => chip(`${n}問`, c.n === n, () => put({ n })))),
         el('p.muted.small', '問題数は次の1回分から、ほかは次の問題から変わります。'),
@@ -289,11 +297,20 @@ export function vocabSheet(rerender = null, first = 'study') {
     paint();
     return [el('h2', '出題の設定'), box, el('div.row', el('button.btn.primary.grow', { type: 'button', onclick: () => cl() }, '閉じる'))];
   }, () => { if (set && set.cur && !set.picked && !set.revealed && !C().pre) set.revealed = true; if (body.isConnected) draw(); }); // 伏せている最中にオフにしたらその場で開く
+  /** 今日のぶんの進み(v0.118): 大きい数字(あと◯問か済)+ 帯 + このペースでひととおり出るまでの見積もり。c = counts */
+  const quotaLine = (c) => {
+    const q = quotaNow(), nl = vocab.modeCounts(R(), dk, Date.now()).new, days = vocab.paceDays(nl, q.target);
+    return el('div.vc-quota', [
+      el('p.vc-qhead', [el('span', '今日のぶん'), el('b', q.finished ? '済' : `あと${q.left}問`), el('span', q.finished ? `${q.done} / ${q.target}` : `${q.done} / ${q.target}・約${q.min}分`)]),
+      el('div.vc-bar', { role: 'img', 'aria-label': `今日${q.done} / ${q.target}問` }, el('i', { style: { width: `${Math.min(100, Math.round((q.done / q.target) * 100))}%` } })),
+      nl > 0 ? el('p.muted.small', `まだ出ていない語${nl.toLocaleString()}・1日${q.target}問のペースで約${days.toLocaleString()}日`) : null,
+    ].filter(Boolean));
+  };
   /** 学習の画面の上の1行: 種類のボタン・進みの帯・いま何問目 */
   const quizLine = (d) => el('div.vc-line', [
     modeBtn(),
     el('div.vc-bar', { role: 'img', 'aria-label': `${set.i} / ${set.n}問` }, el('i', { style: { width: `${Math.round((set.i / Math.max(1, set.n)) * 100)}%` } })),
-    el('span.vc-count', `${set.i} / ${set.n}・今日${d.n}問`),
+    el('span.vc-count', `${set.i} / ${set.n}・今日${d.n} / ${C().daily}`),
   ]);
   /** 出せる語が無いときのひとこと(種類ごと) */
   const emptyText = () => ({ review: 'いま復習する語はありません。「新しい語」か「おまかせ」で進められます。', my: 'マイ単語がまだありません。上の「マイ単語」から足せます。', weak: 'にがての語はいまはありません。', new: 'まだ出ていない語はもうありません。ぜんぶ一度は出ました。' }[lastMode] || '出せる語がありません。');
@@ -372,6 +389,7 @@ export function vocabSheet(rerender = null, first = 'study') {
       set.missed.length ? el('div.row', el('button.btn.grow.vc-fix', { type: 'button', onclick: () => { begin(set.missed); draw(); } }, `このセットのミス${set.missed.length}語をすぐ立て直す`)) : null,
       set.missed.length ? el('ul.vc-list', set.missed.slice(0, 20).map((w) => el('li', [el('b', { lang: 'en' }, w.en), el('span', w.ja)]))) : null,
       el('div.vc-week', { role: 'img', 'aria-label': 'この7日' }, vocab.week(R(), n.date).map((x) => el('span.vc-day', { class: `vc-day${x.n > 0 ? ' on' : ''}` }, String(+x.date.slice(8, 10))))),
+      quotaLine(c),
       el('p.muted.small.vc-dayline', `今日${d.n}問(正解${d.ok})・${st}日続いています・${c.due > 0 ? `復習あと${c.due}語` : 'いま復習する語はありません'}`),
       el('div.row', el('button.btn.sm.grow', { type: 'button', onclick: () => histSheet() }, '日別の記録を見る')),
       overall(),
@@ -640,6 +658,9 @@ export function sectionVocab(rerender) {
     el('h3.help-h', '自動で次へ'),
     el('div.chips.small', { role: 'group', 'aria-label': '自動で次へ' }, vocab.AUTO_CHOICES.map((ms) => chip(vocab.AUTO_LABEL[ms], c.auto === ms, () => save({ ...c, auto: ms })))),
     el('p.muted.small', 'オフのときは、答えたあと緑になった正解の選択肢(「次へ ▶」)を押して進みます。'),
+    el('h3.help-h', '1日のめやす'),
+    el('div.chips.small', { role: 'group', 'aria-label': '1日のめやす' }, vocab.DAILY_CHOICES.map((n) => chip(`${n}問`, c.daily === n, () => save({ ...c, daily: n })))),
+    el('p.muted.small', '1日に解く数のめやすです。ホームのアシスタントと「作業のおとも」のタイルが、今日はあと何問・何分くらいかを伝えます。今月の習慣に英単語をえらぶと、この数に届いた日が済みになります。'),
     el('h3.help-h', '1回の問題数'),
     el('div.chips.small', { role: 'group', 'aria-label': '1回の問題数' }, vocab.SET_CHOICES.map((n) => chip(`${n}問`, c.n === n, () => save({ ...c, n })))),
     el('h3.help-h', '学習した時間を記録するカテゴリ'),

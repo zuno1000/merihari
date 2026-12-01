@@ -9,13 +9,18 @@ import { FEATURES } from './features.js';
 import { dateKey, minuteOfDay, effectiveDay } from './time.js';
 import { bubble } from './ui-buddy.js';
 import { autoSync } from './sync.js';
+import { vocabOn, vocabMetOn, vocabDaily, vocabSheet } from './ui-vocab.js'; // v0.118: 今月の習慣に英単語(1日のめやす)をえらべる
 
 const S = () => store.state.data.settings;
 const T = () => store.state.data.tasks;
 const E = () => store.state.data.entries;
 const today = () => effectiveDay(S(), dateKey(), minuteOfDay()).date;
 export const monthOn = () => FEATURES.MONTH && !!store.state.data.meta.setupAt;
-const viewNow = () => month.view(S().month, T(), today(), (t, d) => plan.habitMetOn(t, E(), d));
+const VID = month.VOCAB_ID;
+/** えらべるもの: 毎日の習慣(タスク)と、英単語を使っていれば「英単語を◯問」(その場で作る入れ物。済んだかは、その日に1日のめやすへ届いたかで決まる) */
+const tasksNow = () => (vocabOn() ? { ...T(), [VID]: { id: VID, name: `英単語を${vocabDaily()}問`, kind: 'duty', repeat: { type: 'daily', min: 5 }, noTime: true, checks: [], doneAt: null, deletedAt: null } } : T());
+const metOn = (t, d) => (t.id === VID ? vocabMetOn(d) : plan.habitMetOn(t, E(), d));
+const viewNow = () => month.view(S().month, tasksNow(), today(), metOn);
 
 /** アシスタントに渡す話題(ホームの吹き出し・ui-buddy.homeState): { key, vars } | null */
 export const monthTopic = () => (monthOn() ? month.topic(viewNow()) : null);
@@ -45,7 +50,8 @@ export function monthHome(rerender) {
     return {
       kind: 'on', taskId: v.task.id, name: v.task.name, strip: strip(v.cal), checked: v.todayMet, open,
       meta: [`今月${v.cal.met}日`, st && st.streak >= 2 ? `${st.streak}日続いてる` : null].filter(Boolean).join('・'),
-      onCheck: () => { const on = toggleToday(v.task.id); const n = viewNow(); toast(on && n.cal ? `今月${n.cal.met}日目` : '印を外しました'); rerender(); },
+      onCheck: v.task.id === VID ? () => vocabSheet(rerender) // 英単語は、解いた数で済みになる(✓ を押すと英単語が開く)
+        : () => { const on = toggleToday(v.task.id); const n = viewNow(); toast(on && n.cal ? `今月${n.cal.met}日目` : '印を外しました'); rerender(); },
     };
   }
   return v.ask ? { kind: 'ask', open } : null;
@@ -85,11 +91,13 @@ export function monthSheet(rerender) {
           ...Array.from({ length: v.cal.lead }, () => el('span')),
           ...v.cal.days.map((d) => el('span', { class: `mo-day${d.met ? ' met' : ''}${d.today ? ' today' : ''}${d.future ? ' future' : ''}` }, String(d.d))),
         ]),
-        el('div.row', el('button.btn.grow', { type: 'button', class: `btn grow${v.todayMet ? ' ghost' : ' primary'}`, onclick: () => { toggleToday(v.task.id); draw(); } }, v.todayMet ? '今日の印を外す' : '今日は済んだ')),
+        v.task.id === VID
+          ? (v.todayMet ? null : el('div.row', el('button.btn.primary.grow', { type: 'button', onclick: () => { close(); vocabSheet(rerender); } }, '英単語を始める')))
+          : el('div.row', el('button.btn.grow', { type: 'button', class: `btn grow${v.todayMet ? ' ghost' : ' primary'}`, onclick: () => { toggleToday(v.task.id); draw(); } }, v.todayMet ? '今日の印を外す' : '今日は済んだ')),
         el('div.row', [el('button.btn.ghost', { type: 'button', onclick: () => { picking = true; draw(); } }, '替える'), el('button.btn.ghost.grow', { type: 'button', onclick: () => close() }, '閉じる')]),
       );
     } else {
-      const list = Object.values(T()).filter(month.pickable).sort((a, b) => (a.name || '').localeCompare(b.name || '')).slice(0, 12);
+      const list = Object.values(tasksNow()).filter(month.pickable).sort((a, b) => (a.id === VID ? -1 : b.id === VID ? 1 : (a.name || '').localeCompare(b.name || ''))).slice(0, 12);
       const input = el('input.text', { type: 'text', maxlength: month.NAME_MAX, placeholder: '例: ストレッチを1回', enterkeyhint: 'done', autocomplete: 'off', 'aria-label': '今月つづけること(新しく作る)' });
       input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); create(input.value); } });
       parts.push(

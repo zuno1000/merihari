@@ -33,10 +33,15 @@ export const DIR_LABEL = Object.freeze({ e2j: '英語 → 意味', j2e: '意味 
 /** 自動で次へ(v0.88・LEXICAと同じ): 0 = オフ(正解の選択肢を押して次へ)/ 1秒 / 1.5秒 / 2秒 */
 export const AUTO_CHOICES = Object.freeze([0, 1000, 1500, 2000]);
 export const AUTO_LABEL = Object.freeze({ 0: 'オフ', 1000: '1秒', 1500: '1.5秒', 2000: '2秒' });
-/** settings.vocabの正規化: { enabled(既定false・必須の機能ではない), n(1回の問題数), categoryId(学習した時間を記録するカテゴリ・null = 記録しない), dir(出題の向き), pre(先に思い出すステップ・既定入), auto(自動で次へ・ms) } */
+/** 1日のめやす(問)の選びと既定(v0.118・実機FB「学習量やペースが何も指示されていないので放置してしまう」) */
+export const DAILY_CHOICES = Object.freeze([10, 20, 30, 50]);
+export const DAILY_DEFAULT = 20;
+/** 1問にかかる時間の見積もり(秒)と、1日のめやすのうち新しい語に当たる割合の見積もり(ペースの計算用) */
+export const SEC_PER_Q = 15, NEW_SHARE = 0.25;
+/** settings.vocabの正規化: { enabled(既定false・必須の機能ではない), daily(1日のめやす・問), n(1回の問題数), categoryId(学習した時間を記録するカテゴリ・null = 記録しない), dir(出題の向き), pre(先に思い出すステップ・既定入), auto(自動で次へ・ms) } */
 export function normalizeVocab(raw) {
   const o = isObj(raw) ? raw : {};
-  return { enabled: o.enabled === true, n: SET_CHOICES.includes(+o.n) ? +o.n : 20, categoryId: typeof o.categoryId === 'string' && o.categoryId ? o.categoryId.slice(0, 40) : null, dir: DIRS.includes(o.dir) ? o.dir : 'e2j', pre: o.pre !== false, auto: AUTO_CHOICES.includes(+o.auto) ? +o.auto : 0 };
+  return { enabled: o.enabled === true, daily: DAILY_CHOICES.includes(+o.daily) ? +o.daily : DAILY_DEFAULT, n: SET_CHOICES.includes(+o.n) ? +o.n : 20, categoryId: typeof o.categoryId === 'string' && o.categoryId ? o.categoryId.slice(0, 40) : null, dir: DIRS.includes(o.dir) ? o.dir : 'e2j', pre: o.pre !== false, auto: AUTO_CHOICES.includes(+o.auto) ? +o.auto : 0 };
 }
 /** 進みの配列を整える(7つの数・段は0〜7)。形が違えばnull */
 export function cleanState(s) {
@@ -212,6 +217,27 @@ export function quick(recs, now) {
   for (const r of Object.values(recs || {})) { if (!seenRec(r)) continue; seen++; if (r.s[0] >= MASTER_BOX) mastered++; if (r.s[1] <= now) due++; }
   return { due, seen, mastered };
 }
+/**
+ * 今日のぶん(v0.118・純関数): c = countsかquick({ due })・t = 今日の数{ n }・daily = 1日のめやす(問)。
+ * 戻り値{ target, done, left(あと何問), review(そのうち復習), fresh(そのうち新しい語), min(かかる分の見積もり), finished }
+ */
+export function quota(c, t, daily = DAILY_DEFAULT) {
+  const target = DAILY_CHOICES.includes(+daily) ? +daily : DAILY_DEFAULT, done = Math.max(0, (t && t.n) || 0), left = Math.max(0, target - done);
+  const review = Math.min(left, Math.max(0, (c && c.due) || 0));
+  return { target, done, left, review, fresh: left - review, min: left ? Math.max(1, Math.ceil((left * SEC_PER_Q) / 60)) : 0, finished: left === 0 };
+}
+/** このペースで、まだ出ていない語がひととおり出るまでの日数の見積もり(v0.118・純関数)。newLeft = まだ出ていない語の数。0なら0 */
+export function paceDays(newLeft, daily = DAILY_DEFAULT) {
+  const per = Math.max(1, Math.round((DAILY_CHOICES.includes(+daily) ? +daily : DAILY_DEFAULT) * NEW_SHARE));
+  return newLeft > 0 ? Math.ceil(newLeft / per) : 0;
+}
+/** 今日のぶんのタイルの文{ v, k, hot }(v0.118): まだなら「あと◯問」、済んだら「済」。q = quota・st = 続いている日数 */
+export function quotaTile(q, st) {
+  if (q.finished) return { v: '済', k: st >= 2 ? `英単語・${st}日続いてる` : '今日の英単語', hot: false };
+  return { v: `あと${q.left}問`, k: `英単語${q.done} / ${q.target}・約${q.min}分`, hot: q.done === 0 };
+}
+/** アシスタントの話題(v0.118): 今日のぶんが残っているあいだ、あと何問・何分かを言う(vocab_quota)。済んでいればnull */
+export function quotaTopic(q) { return q && !q.finished ? { key: 'vocab_quota', vars: { n: q.left, min: q.min } } : null; }
 /** ホームのタイルの文{ v, k, hot }。c = counts・t = 今日の数・st = 続いている日数 */
 export function tileText(c, t, st) {
   if (t.n > 0) return { v: `${t.n}問`, k: c.due > 0 ? `復習あと${c.due}語` : st >= 2 ? `${st}日続いてる` : '今日の英単語', hot: false };

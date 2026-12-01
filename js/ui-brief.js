@@ -12,6 +12,7 @@ import { overdueCheck } from './ui-tasks.js';
 import { autoSync } from './sync.js';
 import { bubble, recoPage, reportTitle } from './ui-buddy.js'; // v0.62・F24: 日報の吹き出しとおすすめのページ(FEATURES.BUDDY)
 import { FEATURES } from './features.js';
+import { vocabOn, quotaNow, vocabSheet } from './ui-vocab.js'; // v0.118: 今日の英単語のぶん
 import { stageBriefNodes } from './ui-stage.js'; // v0.117・F32-13: 日報で出る時刻とボスを決める
 
 const S = () => store.state.data.settings;
@@ -153,6 +154,7 @@ export function openBrief(ctx, { manual = false } = {}) {
     const rows = [...b.due.overdue.map((t) => row(t, 'over')), ...b.due.today.map((t) => row(t, 'today')), ...(b.slot === 'evening' || b.slot === 'bed' ? b.due.tomorrow.map((t) => row(t, 'tmr')) : [])];
     const sug = b.remain ? b.suggest.filter((x) => x.kind !== 'time') : b.suggest; // 残りの時間は図で見せる
     const reco = FEATURES.BUDDY ? recoPage(b.slot, draw) : [];
+    const vq = vocabOn() ? quotaNow() : null; // v0.118: 今日の英単語のぶん(タスクのページに1行)
     const stg = FEATURES.STAGE && b.slot !== 'bed' ? stageBriefNodes(draw) : null; // v0.117: 朝 / 昼 / 夜の日報に、ステージのページ(出る時刻とボス)
     const pages = [
       { name: 'ふり返り', nodes: [
@@ -168,6 +170,7 @@ export function openBrief(ctx, { manual = false } = {}) {
         el('h3', b.suggestTitle),
         remainBox(b),
         sug.length ? el('div.brief-sug.cards', sug.map((x) => el('div.bs-card', { class: `bs-card k-${x.kind}${x.kind === 'switch' || x.kind === 'now' ? ' hot' : ''}` }, [el('span.bs-k', brief.SUGGEST_LABEL[x.kind] || ''), el('span.bs-t', x.text)]))) : null,
+        vq && !vq.finished ? el('button.bs-card.bs-btn', { type: 'button', 'aria-label': `英単語を開く(今日のぶんはあと${vq.left}問)`, onclick: () => { close(); vocabSheet(() => ctx.redraw()); } }, [el('span.bs-k', '英単語'), el('span.bs-t', `今日のぶんはあと${vq.left}問・約${vq.min}分 ›`)]) : null,
         el('div.row.brief-act', [
           b.due.overdue.length ? el('button.btn.sm', { type: 'button', onclick: () => { close(); overdueCheck(ctx, { force: true }); } }, '期限切れを処理') : null,
           el('button.btn.sm', { type: 'button', onclick: () => { close(); ctx.go('tasks'); } }, 'タスクを開く'),

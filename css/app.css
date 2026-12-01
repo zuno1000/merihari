@@ -2471,6 +2471,13 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 .sgb-free .sb-key{align-self:center;margin-right:0}
 .sgb-none{margin:0}
 .brief .sg-boss{width:100%}
+/* v0.118: 英単語の今日のぶん(.vc-quota)・日報の英単語の行(.bs-btn) */
+.vc-quota{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:var(--bg)}
+.vc-quota .vc-bar{flex:none}
+.vc-quota p{margin:0}
+.vc-qhead{display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--muted)}
+.vc-qhead b{font-size:22px;color:var(--fg)}
+.bs-btn{width:100%;border-top:0;border-right:0;border-bottom:0;font:inherit;color:var(--fg);text-align:left;cursor:pointer;min-height:44px}
 .rp-vline{--rp-hp:#d2553f;--rp-mp:#3f7fd2;--track:var(--bg);display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;width:100%;min-height:36px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font:inherit;text-align:left;padding:8px 2px 0;cursor:pointer}
 .rp-vline .rp-vlv{font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .rp-vline .rp-sm{display:grid;grid-template-columns:auto minmax(0,1fr) 26px;align-items:center;gap:6px;font-size:12px;color:var(--muted)}

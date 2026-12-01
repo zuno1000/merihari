@@ -9,6 +9,8 @@ export const ASK_DAYS = 7;
 /** 新しく作る習慣の目安(分)。印だけで済ませる(時間を計らない)ので、表示には出ない */
 export const NEW_MIN = 5;
 export const NAME_MAX = 60;
+/** 今月の習慣に英単語(1日のめやす)をえらんだときのid(v0.118)。タスクではないので、呼ぶ側がその場で作った入れ物をtasksに足して渡す */
+export const VOCAB_ID = 'vocab:daily';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const YM_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
