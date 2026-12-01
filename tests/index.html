@@ -1386,6 +1386,14 @@ document.getElementById('app').addEventListener('load', async () => {
         const moj = await (await fetch('../js/month.js', { cache: 'no-store' })).text(), umo = await (await fetch('../js/ui-month.js', { cache: 'no-store' })).text(), uty5 = await (await fetch('../js/ui-today.js', { cache: 'no-store' })).text(), sw5 = await (await fetch('../sw.js', { cache: 'no-store' })).text();
         ok((moj.match(/^import /mg) || []).length === 1 && moj.includes("from './time.js'") && !/innerHTML/.test(moj + umo) && sw5.includes(`'./js/month.js'`) && sw5.includes(`'./js/ui-month.js'`) && uty5.includes('monthHome(rerender)') && !/tileGroup\([^)]*month/i.test(uty5), 'month.jsはtime.jsだけをimport・ホームは「今日やること」のいちばん上の行(タイルを足さない)');
       }
+      { // v0.116: ボスは作業でないカテゴリからも・ホームの「今日の作業」は数字だけ(棒と目標をやめた)
+        const Sg6 = M.stage, st6 = M.store.defaultSettings(), wk6 = M.next.workCategories(st6).map((c) => c.id), ot6 = Sg6.otherCategories(st6, wk6).map((c) => c.id);
+        const uty7 = await (await fetch('../js/ui-today.js', { cache: 'no-store' })).text(), usg7 = await (await fetch('../js/ui-stage.js', { cache: 'no-store' })).text();
+        ok(ot6.length > 0 && ot6.includes('life') && !ot6.includes('sleep') && ot6.every((id) => !wk6.includes(id)) && eq(Sg6.otherCategories(null), []) && !Sg6.otherCategories({ categories: [{ id: 'a', archived: true }, { id: 'b', order: 2 }, { id: 'c', order: 1 }] }).some((c) => c.id === 'a') && eq(Sg6.otherCategories({ categories: [{ id: 'b', order: 2 }, { id: 'c', order: 1 }] }).map((c) => c.id), ['c', 'b']) && usg7.includes('stage.otherCategories(')
+          && eq(Sg6.bossState({ entries: { e: { id: 'e', date: '2026-12-01', start: '09:00', end: '09:20', categoryId: 'life', taskId: null } }, boss: { taskId: null, categoryId: 'life' }, stage: { from: 540, to: 720 }, date: '2026-12-01', nowMin: 700 }), { min: 20, done: true }), 'otherCategories: ボスは作業でないカテゴリ(睡眠としまったものを除く)からもえらべ、そのカテゴリを15分記録すれば倒したことになる');
+        const prog7 = uty7.slice(uty7.indexOf("el('button.fx-prog'"), uty7.indexOf("el('button.fx-prog'") + 700);
+        ok(prog7.includes("'今日の作業'") && prog7.includes('reportSheet(') && !prog7.includes('br-track') && !prog7.includes('targetMin') && !prog7.includes('pg.rate'),'ホームの「今日の作業」: 時間の数字とレポートへの入口だけ(目標までの棒は出さない)');
+      }
       { // v0.107: F2-12はじめる(next.quickStarts)・F32-10時間の帯(stage.barOf)・F5-19その場で足す・F33 YouTubeのサムネイル(thumb.js)
         const Nx = M.next, Sg7 = M.stage, Th = M.thumb, st7 = M.store.defaultSettings(), D7 = '2026-11-30';
         ok(Nx.quickStarts === undefined && Nx.glyphOf('研究: 図') === '研' && Nx.glyphOf('【急】書類') === '急' && Nx.glyphOf('') === '・' && Nx.glyphOf('😀ごはん') === 'ご', 'glyphOf: 名前の頭の1字(記号と空白はとばす)。「はじめる」の丸いボタン(quickStarts)はv0.108で廃止');

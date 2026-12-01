@@ -1481,6 +1481,7 @@ button.bd-bubble:active{background:var(--accent-bg)}
 .fx-pk b{color:var(--fg);font-size:17px}
 .fx-more{flex:none;font-size:12px;color:var(--accent)}
 .fx-prog .br-track{height:10px;border-radius:5px}
+.fx-prog{min-height:36px;justify-content:center} /* v0.116: 棒をやめて1行に(押せる高さは保つ) */
 .fx-un{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:13px;text-align:left;padding:8px 0 0;min-height:36px;cursor:pointer}
 .fx-un .ask{color:var(--accent);font-weight:600}
 .fx-rest{width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--accent);font:inherit;font-size:13px;padding:10px;min-height:40px;cursor:pointer}

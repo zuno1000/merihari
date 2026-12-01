@@ -610,8 +610,7 @@ function focusBox(n, rerender, ctx) {
   const ask = un.unloggedMin >= 30 && from != null && n.min - from >= 5
     ? el('button.fx-un', { type: 'button', onclick: () => entrySheet({ date: n.date, start: from, end: n.min, title: '何をしていた?' }, rerender) }, [el('span', `未記録${fmtMin(un.unloggedMin)}`), el('span.ask', `${mm(from % 1440)}から何をしていた? ›`)]) : null;
   const prog = el('button.fx-prog', { type: 'button', 'aria-label': `今日の作業${fmtMinJa(pg.workMin)}(レポートを開く)`, onclick: () => reportSheet(n.date, 'day') }, [
-    el('span.fx-pk', [el('span', ['今日の作業', el('b', fmtMinJa(pg.workMin)), ` / ${pg.goal ? '目標' : ''}${fmtMinJa(pg.targetMin)}`]), el('span.fx-more', 'レポート ›')]),
-    el('div.br-track', el('i', { style: { width: `${Math.round(pg.rate * 100)}%` } })),
+    el('span.fx-pk', [el('span', ['今日の作業', el('b', fmtMinJa(pg.workMin))]), el('span.fx-more', 'レポート ›')]), // v0.116(ユーザー判断): 目標までの棒と「/ 目標」はやめた(予定で届きようのない日に、かえってやる気を下げるため)。数字とレポートへの入口だけ
   ]);
   const line = ({ cls = '', on = false, checkLabel, onCheck, name, color = null, meta, metaCls = '', tag, hot = false, open, openLabel = null }) => el('div.fx-row', { class: `fx-row${cls}` }, [
     el('button.check', { type: 'button', class: `check${on ? ' on' : ''}`, 'aria-label': checkLabel, onclick: onCheck }, on ? '✓' : ''),

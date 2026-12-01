@@ -66,6 +66,12 @@ export function isAnchorCat(settings, catId) {
   return c.kind === 'fixed' || !work;
 }
 
+/** ボスにえらべる、作業でないカテゴリ(v0.116・ユーザー要望「作業カテゴリ以外からも選べるように」): しまっていないもののうち、睡眠とskip(作業のカテゴリのid)を除く。並びは設定の順。純関数 */
+export function otherCategories(settings, skip = []) {
+  const no = new Set(Array.isArray(skip) ? skip : []);
+  return (Array.isArray(settings?.categories) ? settings.categories : []).filter((c) => isObj(c) && !c.archived && c.id !== 'sleep' && !no.has(c.id)).sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+
 /**
  * その日の予定(アンカー)の一覧(純関数・始まりの早い順・重なるものは1つに)。
  * opts = { date, busy:[{ start, end }](分), plans:[{ s, e, categoryId, note }](plan.planBlocksOfの形), settings, noteOf(startMin) → カレンダーの予定に付けたメモ, leads:{鍵: 分}(予定ごとの準備と移動) }

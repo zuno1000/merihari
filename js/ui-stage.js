@@ -139,6 +139,8 @@ function bossPicker(st, cur, onPick) {
     const list = next.candidates({ date: n.date, nowMin: n.min, entries: d.entries, tasks: d.tasks, settings: S(), planBlocks: d.planBlocks }).filter((c) => c.taskId).slice(0, 6);
     const dot = (id) => el('i.dot', { style: { background: catOf(id).color }, 'aria-hidden': 'true' });
     const go = (b) => { close(); onPick(b); };
+    const work = next.workCategories(S()), others = stage.otherCategories(S(), work.map((c) => c.id));
+    const catChips = (cs) => el('div.chips.small.nx-cats', cs.map((c) => el('button.chip.sm2', { type: 'button', onclick: () => go({ taskId: null, categoryId: c.id }) }, [dot(c.id), c.name])));
     return [
       el('h2', `${st.name}のステージのボス`),
       el('p.muted.small', 'この時間にいちばんやることを1つだけ決めます。15分取り組めば倒したことになります。'),
@@ -146,7 +148,9 @@ function bossPicker(st, cur, onPick) {
         el('span.nx-rmain', [el('span.nx-rt', [dot(c.categoryId), c.title]), el('span.nx-rr', c.reason)]), el('span.nx-tag', next.NEXT_LABEL[c.kind] || ''),
       ]))) : null,
       el('h3.help-h', list.length ? '作業のカテゴリから' : '作業'),
-      el('div.chips.small.nx-cats', next.workCategories(S()).map((c) => el('button.chip.sm2', { type: 'button', onclick: () => go({ taskId: null, categoryId: c.id }) }, [dot(c.id), c.name]))),
+      catChips(work),
+      others.length ? el('h3.help-h', 'ほかのカテゴリから') : null, // v0.116(ユーザー要望): 作業でないカテゴリ(生活・趣味・休憩など)もボスにできる
+      others.length ? catChips(others) : null,
       el('div.row', [cur ? el('button.btn.ghost', { type: 'button', onclick: () => go(null) }, 'ボスを外す') : null, el('button.btn.grow', { type: 'button', onclick: () => close() }, '閉じる')].filter(Boolean)),
     ];
   });
