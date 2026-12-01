@@ -597,21 +597,11 @@ function pomoTile(rerender) {
   return el('button.qtile.pm', { type: 'button', 'aria-label': 'ポモドーロのタイマーで作業を始める', onclick: () => pomoPick(effNow(), rerender) }, [TILE_ICON.pomo(), el('span.qt-v', `${p.work || 25}分`), el('span.qt-k', 'ポモドーロ')]);
 }
 /**
- * ②今日やること(v0.95で見出しを「今日がんばること」から変え、行を5つまでに: 期限のタスク3件まで → 習慣。あふれた分は「ほか◯件 ›」)。v0.71。v0.73ユーザー要望「がんばること・タスク・習慣がとっ散らかっているので統合を」): 1枚のカードに
- * 今日の作業の進み(目標。無ければ4時間・タップでその日のレポート = 円と内訳・7日 / 30日への入口)→ やること(今日が期限 / 期限切れのタスク5件まで+今日の習慣。
- * どれも左の ✓ で済ませる・右に札・名前のタップでタスク)→ 習慣の声かけ(plan.habitNudge)→ 未記録の1行(30分以上・「何をしていた?」)。
+ * ②今日やること(v0.117・ユーザー指定「今月の習慣と24時間以内のタスクが表示されるのみに」): 1枚のカードに、今月の習慣(F35。いちばん上)→ 24時間以内が期限 / 期限切れのタスク(5件まで。あふれた分は「ほか◯件 ›」)→
+ * 外部のリストの今日の分(F28・使っているときだけ)→ その場で足す1行。どれも左の ✓ で済ませる。
+ * v0.116まであった「今日の作業」の行(レポートへの入口)・ほかの習慣の行・未記録の1行(「何をしていた?」)はやめた。レポートはふり返りのタブから、習慣はタスクのタブから。
  */
 function focusBox(n, rerender, ctx) {
-  const pg = next.progress({ date: n.date, nowMin: n.min, entries: E(), settings: S(), fallback: report.SOLID_WORK_MIN });
-  const W = windowFor(S(), n.date);
-  const un = report.unlogged(E(), n.date, W, n.min);
-  const last = lastEndMin(n.date, n.min);
-  const from = W && n.min >= W.start && n.min < W.end ? (last != null && n.min - last <= 360 ? last : Math.max(W.start, n.min - 360)) : null;
-  const ask = un.unloggedMin >= 30 && from != null && n.min - from >= 5
-    ? el('button.fx-un', { type: 'button', onclick: () => entrySheet({ date: n.date, start: from, end: n.min, title: '何をしていた?' }, rerender) }, [el('span', `未記録${fmtMin(un.unloggedMin)}`), el('span.ask', `${mm(from % 1440)}から何をしていた? ›`)]) : null;
-  const prog = el('button.fx-prog', { type: 'button', 'aria-label': `今日の作業${fmtMinJa(pg.workMin)}(レポートを開く)`, onclick: () => reportSheet(n.date, 'day') }, [
-    el('span.fx-pk', [el('span', ['今日の作業', el('b', fmtMinJa(pg.workMin))]), el('span.fx-more', 'レポート ›')]), // v0.116(ユーザー判断): 目標までの棒と「/ 目標」はやめた(予定で届きようのない日に、かえってやる気を下げるため)。数字とレポートへの入口だけ
-  ]);
   const line = ({ cls = '', on = false, checkLabel, onCheck, name, color = null, meta, metaCls = '', tag, hot = false, open, openLabel = null }) => el('div.fx-row', { class: `fx-row${cls}` }, [
     el('button.check', { type: 'button', class: `check${on ? ' on' : ''}`, 'aria-label': checkLabel, onclick: onCheck }, on ? '✓' : ''),
     el('button.fx-t', { type: 'button', 'aria-label': openLabel || `${name}(タスクを開く)`, onclick: open }, [el('span.tname', [color ? el('i.dot', { style: { background: color }, 'aria-hidden': 'true' }) : null, name].filter(Boolean)), el('span.tmeta', { class: `tmeta${metaCls}` }, meta)]),
@@ -621,29 +611,14 @@ function focusBox(n, rerender, ctx) {
   const due = plan.dueTasks(T(), n.date, E(), { nowMin: n.min }); // v0.82・F5-18: 24時間以内が期限(明日のこの時刻までの時刻つきも)
   const done = (t0) => { const t = T()[t0.id] || t0; t.doneAt = store.nowISO(); t.updatedAt = store.nowISO(); T()[t.id] = t; store.save(); sync.autoSync(); toast(t.recur ? '済み。期限を過ぎると来週の分が出ます' : '完了'); rerender(); };
   const all = [...due.today.map((t) => [t, false]), ...due.overdue.map((t) => [t, true])];
-  const TASK_MAX = 3, ROW_MAX = 6; // v0.95: 一目で読める量に(あふれた分はタスクのタブへ)。v0.96: 外部のリストの分が入るので6行まで
+  const TASK_MAX = 5, ROW_MAX = 6; // v0.95: 一目で読める量に(あふれた分はタスクのタブへ)。v0.96: 外部のリストの分が入るので6行まで。v0.117: 習慣の行をやめたのでタスクは5件まで
   const rows = all.slice(0, TASK_MAX).map(([t, over]) => {
     const tm = plan.deadlineMin(t) != null ? ` ${t.deadline.slice(11, 16)}` : '';
     return line({ cls: over ? '' : ' today', checkLabel: `${t.name}を完了にする`, onCheck: () => done(t), name: t.name, color: catOf(t.categoryId || 'other').color, meta: over ? `${fmtMD(t.deadline.slice(0, 10))}${tm}が期限でした` : `${plan.dueWord(t, n.date)}まで`, metaCls: over ? ' over' : '', tag: over ? '期限切れ' : '期限', hot: !over && !!tm, open: () => ctx.go('tasks') });
   });
   // v0.96・F28: 外部のタスクリストの今日の分(タスクのあと・習慣の前)。✓ は端末だけの軽い印・名前のタップで元のページ
   for (const x of extRows(n.date, rerender)) rows.push(line({ cls: x.done ? ' ext done' : ' ext today', on: x.done, checkLabel: x.checkLabel, onCheck: x.onCheck, name: x.name, meta: x.meta, tag: x.tag, open: x.open, openLabel: `${x.name}(元のページを開く)` }));
-  // 習慣(v0.49・F5-15): ✓=済んだの印(明日はまた出る)・今日(今週)の分 / 目安・◯日続いてる・今週m/n日
-  const gs = plan.goals(T(), E(), n.date, n.min, { chunk: plan.chunkOf(S()) }).filter((g) => (g.kind === 'daily' || g.kind === 'weekly') && T()[g.taskId]);
-  const habits = gs.map((g) => ({ g, task: T()[g.taskId], stats: plan.habitStats(T()[g.taskId], E(), n.date) }));
-  const nudge = habits.length && !buddyOn() ? plan.habitNudge(habits, n.min, windowEndOf(n.date)) : null; // v0.76: 声かけはアシスタントが言う(ui-buddy.homeStateのhabit)。止めているときだけここに1行
-  const mh = monthHome(rerender); // v0.115・F35: 今月の習慣は、いちばん上の行に(下に今月の日の点)。習慣の並びには出さない
-  for (const { g, task: t, stats: st } of habits) {
-    if (mh && mh.kind === 'on' && mh.taskId === t.id) continue;
-    const span = g.kind === 'weekly' ? '今週' : '今日', unit = g.kind === 'weekly' ? '週' : '日';
-    const meta = [
-      g.targetMin == null ? `${span}は${g.checked ? '済' : 'まだ'}` : `${span}${fmtMinJa(g.doneMin)} / ${fmtMinJa(g.targetMin)}${g.checked ? '・済' : ''}`,
-      st && st.streak >= 2 ? `${st.streak}${unit}続いてる` : null,
-      st && st.week ? `今週${st.week.met}/${st.week.days}日` : null,
-    ].filter(Boolean).join('・');
-    const onCheck = () => { const live = T()[t.id]; if (live && live !== t) { live.checks = plan.toggleCheck(live, n.date); live.updatedAt = store.nowISO(); } else { t.checks = plan.toggleCheck(t, n.date); t.updatedAt = store.nowISO(); } store.save(); sync.autoSync(); toast(plan.isChecked(t, n.date) ? `${span}は済み(明日もまた出ます)` : '印を外しました'); rerender(); };
-    rows.push(line({ cls: g.done ? ' done' : '', on: g.checked || g.done, checkLabel: `${t.name}を${g.checked ? `${span}の済みから外す` : `${span}は済んだことにする`}`, onCheck, name: t.name, color: catOf(g.categoryId).color, meta, tag: g.kind === 'weekly' ? '毎週' : '習慣', open: () => ctx.go('tasks', 'habits') }));
-  }
+  const mh = monthHome(rerender); // v0.115・F35: 今月の習慣は、いちばん上の行に(下に今月の日の点)。v0.117: ほかの習慣の行は出さない(タスクのタブの「習慣」に)
   // v0.107・F5-19(実機FB「頭の中にあってメリハリに無いタスクがある。登録が面倒」): その場で足す1行。名前を打って確定するだけで、今日が期限のタスクになる(くわしくはあとでタスクのタブで)
   const addIn = el('input.text.fx-add', { type: 'text', maxlength: 200, placeholder: '＋ やること', enterkeyhint: 'done', autocomplete: 'off', 'aria-label': 'やることを足す(今日が期限のタスクになる)' });
   addIn.addEventListener('keydown', (ev) => {
@@ -665,11 +640,8 @@ function focusBox(n, rerender, ctx) {
   return el('section.group.focus-box', [
     el('h2', '今日やること'),
     el('section.card.fx-card', [
-      prog,
       rows.length ? el('div.fx-rows', rows) : null,
       addIn,
-      nudge ? el('p.fx-nudge', nudge) : null,
-      ask,
     ].filter(Boolean)),
   ]);
 }

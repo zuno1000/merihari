@@ -2454,6 +2454,23 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 .mo-day.met{background:var(--sb-go);color:#fff;font-weight:700}
 .mo-day.future{background:none;color:var(--muted);opacity:.6}
 .mo-day.today{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--fg)}
+/* v0.117: 予定の行と出る時刻の欄(.sg-arow)・日報のステージのページ(.sgb-*)。説明の文を置かず、1画面に収める */
+.sg-arows{display:flex;flex-direction:column}
+.sg-arow{display:flex;align-items:center;gap:8px;min-height:48px;border-top:1px solid var(--line);padding:4px 0}
+.sg-arow:first-child{border-top:0}
+.sg-an{flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-an b{margin-right:8px}
+.sg-al{flex:none;font-size:12px;color:var(--muted)}
+.sg-arow.held .sg-al{color:var(--sb-go);font-weight:700}
+.sg-time{flex:none;width:auto;min-width:104px;min-height:40px;padding:6px 8px;font-size:16px;font-variant-numeric:tabular-nums}
+.sgb-top{display:flex;align-items:center;gap:8px;font-size:17px}
+.sgb-ico{position:static;opacity:1;display:inline-flex}
+.sgb-range{font-size:13px;color:var(--muted)}
+.sgb-free{margin:2px 0 0;display:flex;align-items:baseline;gap:6px;font-size:14px;color:var(--muted)}
+.sgb-free b{font-size:30px;line-height:1.1;color:var(--fg)}
+.sgb-free .sb-key{align-self:center;margin-right:0}
+.sgb-none{margin:0}
+.brief .sg-boss{width:100%}
 .rp-vline{--rp-hp:#d2553f;--rp-mp:#3f7fd2;--track:var(--bg);display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;width:100%;min-height:36px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font:inherit;text-align:left;padding:8px 2px 0;cursor:pointer}
 .rp-vline .rp-vlv{font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .rp-vline .rp-sm{display:grid;grid-template-columns:auto minmax(0,1fr) 26px;align-items:center;gap:6px;font-size:12px;color:var(--muted)}

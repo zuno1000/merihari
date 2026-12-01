@@ -12,6 +12,7 @@ import { overdueCheck } from './ui-tasks.js';
 import { autoSync } from './sync.js';
 import { bubble, recoPage, reportTitle } from './ui-buddy.js'; // v0.62・F24: 日報の吹き出しとおすすめのページ(FEATURES.BUDDY)
 import { FEATURES } from './features.js';
+import { stageBriefNodes } from './ui-stage.js'; // v0.117・F32-13: 日報で出る時刻とボスを決める
 
 const S = () => store.state.data.settings;
 const now = () => effectiveDay(S(), dateKey(), minuteOfDay());
@@ -152,12 +153,14 @@ export function openBrief(ctx, { manual = false } = {}) {
     const rows = [...b.due.overdue.map((t) => row(t, 'over')), ...b.due.today.map((t) => row(t, 'today')), ...(b.slot === 'evening' || b.slot === 'bed' ? b.due.tomorrow.map((t) => row(t, 'tmr')) : [])];
     const sug = b.remain ? b.suggest.filter((x) => x.kind !== 'time') : b.suggest; // 残りの時間は図で見せる
     const reco = FEATURES.BUDDY ? recoPage(b.slot, draw) : [];
+    const stg = FEATURES.STAGE && b.slot !== 'bed' ? stageBriefNodes(draw) : null; // v0.117: 朝 / 昼 / 夜の日報に、ステージのページ(出る時刻とボス)
     const pages = [
       { name: 'ふり返り', nodes: [
         bubble(manual ? 'review_mid' : `hello_${b.slot}`, {}, 'base'),
         el('div.seg.brief-seg', { role: 'group', 'aria-label': 'ふり返る範囲' }, views.map((v) => el('button', { type: 'button', class: v === view ? 'active' : '', 'aria-pressed': v === view ? 'true' : 'false', onclick: () => { view = v; draw(); } }, brief.VIEW_LABEL[v]))),
         el('h3', b.reviewTitle), b.stats ? reviewBox(b) : el('p.muted', b.empty),
       ] },
+      stg ? { name: 'ステージ', nodes: stg } : null,
       { name: 'タスク', nodes: [
         bubble(b.due.count ? 'tasks_some' : 'tasks_none', { n: b.due.count }, b.due.count ? 'worry' : 'happy'),
         el('h3', b.taskTitle), el('p', { class: b.due.count ? 'brief-due' : '' }, b.taskLine),

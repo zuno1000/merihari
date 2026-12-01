@@ -43,17 +43,26 @@ export function normalizeStage(raw) {
   const o = isObj(raw) ? raw : {};
   return { enabled: o.enabled !== false, lead: LEAD_CHOICES.includes(o.lead) ? o.lead : LEAD_DEFAULT };
 }
-/** 端末だけの控えlocal.stageを正規化(純関数): その日の分だけ(日付が替わったら空に)。boss = ステージごとのボス・lead = 予定ごとの準備と移動・held = 出る時刻を預けた予定 */
+/** 端末だけの控えlocal.stageを正規化(純関数): その日の分だけ(日付が替わったら空に)。boss = ステージごとのボス・lead = 予定ごとの準備と移動(v0.116まで)・held = 出る時刻を預けた予定・leave = 予定ごとにじかに決めた出る時刻(v0.117) */
+/**
+ * 時計の時刻(0〜1439の分)を、その予定のための出る時刻(その日の分。深夜の予定は1440を超える)に直す(v0.117・純関数): 予定の始まり以前で、12時間より前でないもの。無ければnull
+ */
+export function leaveFromClock(clockMin, start) {
+  if (!Number.isFinite(clockMin) || !Number.isFinite(start)) return null;
+  for (const k of [1440, 0, -1440]) { const m = clockMin + k; if (m <= start && m >= start - 720 && m >= 0) return m; }
+  return null;
+}
 export function normalizeDay(raw, date) {
   const o = isObj(raw) && raw.date === date ? raw : {};
-  const boss = {}, lead = {}, held = {};
+  const boss = {}, lead = {}, held = {}, leave = {};
   for (const id of STAGE_IDS) {
     const b = isObj(o.boss) ? o.boss[id] : null;
     if (isObj(b) && typeof b.categoryId === 'string') boss[id] = { taskId: typeof b.taskId === 'string' ? b.taskId : null, categoryId: b.categoryId.slice(0, 40) };
   }
   for (const [k, v] of Object.entries(isObj(o.lead) ? o.lead : {}).slice(0, 40)) if (LEAD_CHOICES.includes(v)) lead[k] = v;
   for (const [k, v] of Object.entries(isObj(o.held) ? o.held : {}).slice(0, 40)) if (v === true) held[k] = true;
-  return { date, boss, lead, held };
+  for (const [k, v] of Object.entries(isObj(o.leave) ? o.leave : {}).slice(0, 40)) if (Number.isInteger(v) && v >= 0 && v <= 1800) leave[k] = v; // v0.117: じかに決めた出る時刻(分)
+  return { date, boss, lead, held, leave };
 }
 
 /** そのカテゴリの自分で置いた予定はアンカー(時間の決まった用事)か。作業(「決まった作業」を除く)・休憩・ダラダラ・睡眠はアンカーにしない。純関数 */
@@ -74,10 +83,10 @@ export function otherCategories(settings, skip = []) {
 
 /**
  * その日の予定(アンカー)の一覧(純関数・始まりの早い順・重なるものは1つに)。
- * opts = { date, busy:[{ start, end }](分), plans:[{ s, e, categoryId, note }](plan.planBlocksOfの形), settings, noteOf(startMin) → カレンダーの予定に付けたメモ, leads:{鍵: 分}(予定ごとの準備と移動) }
+ * opts = { date, busy:[{ start, end }](分), plans:[{ s, e, categoryId, note }](plan.planBlocksOfの形), settings, noteOf(startMin) → カレンダーの予定に付けたメモ, leads:{鍵: 分}(予定ごとの準備と移動), leaves:{鍵: 分}(じかに決めた出る時刻。こちらが先) }
  * 戻り値[{ key:'日付|始まり', start, end, name, src:'cal'|'plan', lead, leaveAt }]。leaveAt = 始まり − 準備と移動 − 余裕10分(出る時刻。0より前にはしない)
  */
-export function anchorsOf({ date, busy = [], plans = [], settings = null, noteOf = null, leads = null } = {}) {
+export function anchorsOf({ date, busy = [], plans = [], settings = null, noteOf = null, leads = null, leaves = null } = {}) {
   const st = normalizeStage(settings?.stage);
   const cats = Array.isArray(settings?.categories) ? settings.categories : [];
   const raw = [];
@@ -98,6 +107,8 @@ export function anchorsOf({ date, busy = [], plans = [], settings = null, noteOf
   }
   return out.map((a) => {
     const key = `${date}|${a.start}`;
+    const lv = leaves ? leaves[key] : null;
+    if (Number.isInteger(lv) && lv >= 0 && lv <= a.start) return { key, start: a.start, end: a.end, name: a.name || '予定', src: a.src, lead: a.start - lv, leaveAt: lv }; // v0.117: じかに決めた出る時刻(余裕は足さない)
     const lead = leads && LEAD_CHOICES.includes(leads[key]) ? leads[key] : st.lead;
     return { key, start: a.start, end: a.end, name: a.name || '予定', src: a.src, lead, leaveAt: Math.max(0, a.start - lead - BUFFER_MIN) };
   });
