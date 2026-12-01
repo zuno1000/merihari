@@ -160,6 +160,29 @@ export function stageBriefNodes(redraw) {
   ];
 }
 
+/**
+ * ホームの「今日やること」のいちばん上に置く行(v0.121・ユーザー要望「時間帯によって今日の3ステージの該当のものをホームに出し、いまやることがぱっと分かるように」):
+ * いまのステージ(朝 / 昼 / 夜)のボス。決めてあれば、名前と「▶ 15分」(押すとその作業を15分の区切りで始める)。倒したら ✓。まだなら「◯のボスを決める ›」。
+ * ボスがタスクなら左は完了の ✓(completeTask = タスクを完了にする関数。呼ぶ側のui-todayが渡す。ここからはタスクを書きかえない)。ステージの外(作業時間帯の前後)ではnull。
+ * 戻り値{ node, taskId(ボスにしたタスク。同じタスクを下の一覧に重ねて出さないため) } | null
+ */
+export function stageHomeRow(rerender, { completeTask = null } = {}) {
+  if (!stageOn()) return null;
+  const v = view(), cur = v.stages.find((s) => s.state === 'now') || null;
+  if (!cur) return null;
+  const b = v.dd.boss[cur.id] || null;
+  const pick = () => bossPicker(cur, b, (nb) => { const dd = dayOf(v.n.date); if (nb) dd.boss[cur.id] = nb; else delete dd.boss[cur.id]; saveDay(dd); if (rerender) rerender(); });
+  const ico = () => el('span', { class: `sb-mark now ${cur.id} sg-hico`, 'aria-hidden': 'true' }, STAGE_ICON[cur.id]());
+  if (!b) return { taskId: null, node: el('button.sg-homeask', { type: 'button', 'aria-label': `${cur.name}のボスを決める`, onclick: pick }, [ico(), el('span.grow', `${cur.name}のボスを決める`), el('span.chev', { 'aria-hidden': 'true' }, '›')]) };
+  const bs = bossDone(v, cur), name = bossName(b), t = b.taskId ? T()[b.taskId] : null, liveTask = t && !t.deletedAt && !t.doneAt ? t : null;
+  const busy = !!log.openEntry(store.state.data.entries) || !!runNow();
+  return { taskId: liveTask ? liveTask.id : null, node: el('div.fx-row.sg-home', { class: `fx-row sg-home${bs.done ? ' done' : ' today'}` }, [
+    liveTask && completeTask ? el('button.check', { type: 'button', 'aria-label': `${name}を完了にする`, onclick: () => completeTask(liveTask) }, '') : el('span.sg-hleft', bs.done ? el('span.sg-hdone', { 'aria-hidden': 'true' }, '✓') : ico()),
+    el('button.fx-t', { type: 'button', 'aria-label': `${cur.name}のボス: ${name}${bs.done ? '(倒した)' : ''}。替える`, onclick: pick }, [el('span.tname', name), el('span.tmeta', bs.done ? `${cur.name}のボス・倒した` : `${cur.name}のボス・あと${fmtMin(cur.leftMin)}`)]),
+    bs.done || busy ? el('span.nx-tag', cur.name) : el('button.sg-go', { type: 'button', 'aria-label': `${name}を${stage.BITE_MIN}分だけ始める`, onclick: () => startCategory(b.categoryId, null, { taskId: b.taskId, plannedMin: stage.BITE_MIN }) }, `▶ ${stage.BITE_MIN}分`),
+  ]) };
+}
+
 /** ひと呼吸(F32-6): 息を2回吸ってゆっくり吐くを3回(約30秒)。文字はtextContentだけを替える */
 function breathBox() {
   const dot = el('i.sg-dot', { 'aria-hidden': 'true' }), word = el('span.sg-bw', { 'aria-live': 'polite' }, '');

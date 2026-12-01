@@ -38,7 +38,7 @@ const STALE_MIN = 180;
 
 import * as stage from './stage.js'; // v0.106・F32
 import { openStatus } from './ui-buddy.js'; // v0.108: アシスタントの顔 → ステータス
-import { stageBar, resumeHint, saveField } from './ui-stage.js'; // v0.106・F32: ステージと出る時刻
+import { stageBar, resumeHint, saveField, stageHomeRow } from './ui-stage.js'; // v0.106・F32: ステージと出る時刻
 import { monthHome } from './ui-month.js'; // v0.115・F35: 今月の習慣
 const S = () => store.state.data.settings;
 const E = () => store.state.data.entries;
@@ -597,7 +597,7 @@ function pomoTile(rerender) {
   return el('button.qtile.pm', { type: 'button', 'aria-label': 'ポモドーロのタイマーで作業を始める', onclick: () => pomoPick(effNow(), rerender) }, [TILE_ICON.pomo(), el('span.qt-v', `${p.work || 25}分`), el('span.qt-k', 'ポモドーロ')]);
 }
 /**
- * ②今日やること(v0.117・ユーザー指定「今月の習慣と24時間以内のタスクが表示されるのみに」): 1枚のカードに、今月の習慣(F35。いちばん上)→ 24時間以内が期限 / 期限切れのタスク(5件まで。あふれた分は「ほか◯件 ›」)→
+ * ②今日やること(v0.117・ユーザー指定「今月の習慣と24時間以内のタスクが表示されるのみに」): 1枚のカードに、いまのステージのボス(v0.121・F32-16。いちばん上 = いまやること)→ 今月の習慣(F35)→ 24時間以内が期限 / 期限切れのタスク(5件まで。あふれた分は「ほか◯件 ›」)→
  * 外部のリストの今日の分(F28・使っているときだけ)→ その場で足す1行。どれも左の ✓ で済ませる。
  * v0.116まであった「今日の作業」の行(レポートへの入口)・ほかの習慣の行・未記録の1行(「何をしていた?」)はやめた。レポートはふり返りのタブから、習慣はタスクのタブから。
  */
@@ -610,7 +610,8 @@ function focusBox(n, rerender, ctx) {
   // タスク: 今日が期限 → 期限切れ
   const due = plan.dueTasks(T(), n.date, E(), { nowMin: n.min }); // v0.82・F5-18: 24時間以内が期限(明日のこの時刻までの時刻つきも)
   const done = (t0) => { const t = T()[t0.id] || t0; t.doneAt = store.nowISO(); t.updatedAt = store.nowISO(); T()[t.id] = t; store.save(); sync.autoSync(); toast(t.recur ? '済み。期限を過ぎると来週の分が出ます' : '完了'); rerender(); };
-  const all = [...due.today.map((t) => [t, false]), ...due.overdue.map((t) => [t, true])];
+  const sh = stageHomeRow(rerender, { completeTask: (t) => done(t) }); // v0.121: いまのステージのボス(いちばん上の行)。ボスにしたタスクは下の一覧に重ねて出さない
+  const all = [...due.today.map((t) => [t, false]), ...due.overdue.map((t) => [t, true])].filter(([t]) => !(sh && sh.taskId === t.id));
   const TASK_MAX = 5, ROW_MAX = 6; // v0.95: 一目で読める量に(あふれた分はタスクのタブへ)。v0.96: 外部のリストの分が入るので6行まで。v0.117: 習慣の行をやめたのでタスクは5件まで
   const rows = all.slice(0, TASK_MAX).map(([t, over]) => {
     const tm = plan.deadlineMin(t) != null ? ` ${t.deadline.slice(11, 16)}` : '';
@@ -636,6 +637,7 @@ function focusBox(n, rerender, ctx) {
   rows.length = Math.min(rows.length, ROW_MAX);
   if (mh && mh.kind === 'on') rows.unshift(el('div.mo-home', [line({ cls: mh.checked ? ' done' : ' today', on: mh.checked, checkLabel: `${mh.name}を${mh.checked ? '今日の済みから外す' : '今日は済んだことにする'}`, onCheck: mh.onCheck, name: mh.name, meta: mh.meta, tag: '今月', open: mh.open, openLabel: `${mh.name}(今月の習慣を開く)` }), mh.strip]));
   else if (mh && mh.kind === 'ask') rows.unshift(el('button.fx-rest.mo-ask', { type: 'button', onclick: mh.open }, '今月の習慣を1つ決める ›'));
+  if (sh) rows.unshift(sh.node);
   if (rest > 0) rows.push(el('button.fx-rest', { type: 'button', onclick: () => ctx.go('tasks') }, `ほか${rest}件 ›`));
   return el('section.group.focus-box', [
     el('h2', '今日やること'),

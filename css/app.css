@@ -2481,6 +2481,27 @@ button.vc-poschip::after{content:'';position:absolute;inset:-6px -3px}
 /* v0.120: 今日やることのいちばん上のすき間を取る(v0.117で上の行をなくしたあと、最初の行の線とカードの余白が残っていた) */
 .fx-rows > :first-child,.fx-rows > .mo-home:first-child,.fx-rows > :first-child .fx-row{border-top:0}
 .fx-card > .fx-rows:first-child{margin-top:-8px}
+/* v0.121: 時間の帯は「空いている時間」を主役に(実機FB「空いている時間を強調してほしい・配色がやや分かりにくい」): 色が付くのは空いている時間だけ(緑。いまから出る時刻までを濃く・そのあとも同じ緑の少しうすい色)。
+   予定は灰色(出る時刻〜始まりはうすい灰色)・過ぎた分は何も塗らない(枠だけ)。帯を少し太く */
+:root{--sb-go:#1fa463;--sb-go2:#86d4ac;--sb-busy:#9aa3ad;--sb-lead1:#cdd3da}
+@media (prefers-color-scheme:dark){:root{--sb-go:#34c481;--sb-go2:#2b7d58;--sb-busy:#727b87;--sb-lead1:#474e58}}
+.sb-track{height:20px;border-radius:10px;background:var(--card);box-shadow:none}
+.sb-track::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid var(--line);pointer-events:none}
+.sb-past{background:var(--card);opacity:1}
+.sb-sep{background:var(--card);opacity:.7}
+.sb-card.hot .sb-track{background:transparent}
+.sb-card.hot .sb-track::after{border-color:color-mix(in srgb,var(--on-accent) 50%,transparent)}
+.sb-card.hot .sb-blk.busy{background:color-mix(in srgb,var(--on-accent) 45%,transparent)}
+.sb-card.hot .sb-blk.lead{background:color-mix(in srgb,var(--on-accent) 25%,transparent)}
+.sb-card.hot .sb-free{background:color-mix(in srgb,var(--on-accent) 70%,transparent)}
+/* v0.121・F32-16: ホームの「今日やること」のいちばん上 = いまのステージのボス(.sg-home)。右の「▶ 15分」で始める。まだなら決める行(.sg-homeask) */
+.sg-home .sg-hleft{width:44px;align-self:stretch;display:flex;align-items:center;justify-content:center;flex:none}
+.sg-hico{position:static;opacity:1;display:inline-flex}
+.sg-hdone{width:26px;height:26px;border-radius:50%;background:var(--sb-go);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
+.sg-home .tname{font-size:16px;font-weight:700}
+.sg-go{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:20px;background:var(--accent);color:var(--on-accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.sg-homeask{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;border:0;background:none;color:var(--fg);font:inherit;font-size:15px;font-weight:600;text-align:left;padding:0 12px 0 13px;cursor:pointer}
+.sg-homeask .chev{color:var(--muted)}
 .rp-vline{--rp-hp:#d2553f;--rp-mp:#3f7fd2;--track:var(--bg);display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;width:100%;min-height:36px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font:inherit;text-align:left;padding:8px 2px 0;cursor:pointer}
 .rp-vline .rp-vlv{font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .rp-vline .rp-sm{display:grid;grid-template-columns:auto minmax(0,1fr) 26px;align-items:center;gap:6px;font-size:12px;color:var(--muted)}

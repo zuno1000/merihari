@@ -1386,6 +1386,14 @@ document.getElementById('app').addEventListener('load', async () => {
         const moj = await (await fetch('../js/month.js', { cache: 'no-store' })).text(), umo = await (await fetch('../js/ui-month.js', { cache: 'no-store' })).text(), uty5 = await (await fetch('../js/ui-today.js', { cache: 'no-store' })).text(), sw5 = await (await fetch('../sw.js', { cache: 'no-store' })).text();
         ok((moj.match(/^import /mg) || []).length === 1 && moj.includes("from './time.js'") && !/innerHTML/.test(moj + umo) && sw5.includes(`'./js/month.js'`) && sw5.includes(`'./js/ui-month.js'`) && uty5.includes('monthHome(rerender)') && !/tileGroup\([^)]*month/i.test(uty5), 'month.jsはtime.jsだけをimport・ホームは「今日やること」のいちばん上の行(タイルを足さない)');
       }
+      { // v0.121: ホームのいちばん上にいまのステージのボス・時間の帯は空いている時間だけに色
+        const usg1 = await (await fetch('../js/ui-stage.js', { cache: 'no-store' })).text(), uty1 = await (await fetch('../js/ui-today.js', { cache: 'no-store' })).text(), css1 = await (await fetch('../css/app.css', { cache: 'no-store' })).text();
+        const sh1 = usg1.slice(usg1.indexOf('export function stageHomeRow('), usg1.indexOf('export function stageHomeRow(') + 2600);
+        ok(sh1.includes("v.stages.find((s) => s.state === 'now')") && sh1.includes('plannedMin: stage.BITE_MIN') && sh1.includes('completeTask(liveTask)') && !sh1.includes('doneAt =') && uty1.includes('if (sh) rows.unshift(sh.node);') && uty1.includes('sh.taskId === t.id')
+          && uty1.indexOf('if (sh) rows.unshift(sh.node);') > uty1.indexOf("rows.unshift(el('div.mo-home'"), 'ホームの「今日やること」のいちばん上はいまのステージのボス(15分で始める・ボスにしたタスクは下に重ねて出さない・タスクの完了はui-todayの側で書く)');
+        const v1 = css1.slice(css1.lastIndexOf('/* v0.121: 時間の帯は'));
+        ok(/--sb-busy:#9aa3ad/.test(v1) && /--sb-go:#1fa463/.test(v1) &&css1.lastIndexOf('.sb-past{background:var(--card);opacity:1}') > 0 && !/sb-blk\.lead\{background:repeating/.test(css1.slice(css1.lastIndexOf('/* v0.115: 時間の帯を読みやすく'))), '時間の帯(v0.121): 色が付くのは空いている時間だけ(緑)・予定は灰色・過ぎた分は塗らない');
+      }
       { // v0.120: 「出る時刻を預ける」のボタンとショートカットへの通知の頼みをやめた
         const usg0 = await (await fetch('../js/ui-stage.js', { cache: 'no-store' })).text();
         ok(!usg0.includes('shortcuts://') && !usg0.includes('notifyUrl') && !usg0.includes("'やめる'") && !/el\('button[^\n]*を預ける/.test(usg0) && usg0.includes('dd.held[a.key] = true') && usg0.includes('export function stageSheet(rerender)'), '今日のステージ(v0.120): 預けるボタンは無い(出る時刻は予定の行の欄に入れるだけ)');
