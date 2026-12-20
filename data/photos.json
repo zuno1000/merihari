@@ -423,5 +423,39 @@
   "page": "https://commons.wikimedia.org/wiki/File:Vltava_river_in_Prague.jpg",
   "license": "CC BY-SA 4.0",
   "credit": "写真: Dmitry A. Mottl(CC BY-SA 4.0・Wikimedia Commons)"
+ },
+ {
+  "id": "kotor",
+  "kind": "photo",
+  "img": "data/photo/kotor.jpg",
+  "w": 960,
+  "h": 652,
+  "title": "コトル湾",
+  "artist": "Gzzz",
+  "country": "モンテネグロ",
+  "region": "アドリア海沿岸",
+  "year": "2015 年",
+  "story": "アドリア海が、高い山の間へ 30 キロ近く入り込んでいる。北欧のフィヨルドに似ているが、氷河ではなく、川の谷が海に沈んでできた。沿岸の町は、長くヴェネツィア共和国の支配のもとで、船乗りの町として栄えた。",
+  "look": "手前に、石の屋根の小さな教会と、白と黒の縞の灯台。そのすぐ下から深い青の水が広がる。向こう岸の右に見える家並みは、船長たちの町ペラスト。沖には、教会の建つ小さな島が浮かぶ。",
+  "page": "https://commons.wikimedia.org/wiki/File:Bay_of_Kotor_from_Lepetani%27s_road.jpg",
+  "license": "CC BY-SA 4.0",
+  "credit": "写真: Gzzz(CC BY-SA 4.0・Wikimedia Commons)"
+ },
+ {
+  "id": "sintra",
+  "kind": "photo",
+  "img": "data/photo/sintra.jpg",
+  "w": 960,
+  "h": 640,
+  "title": "ペーナ宮殿(シントラ)",
+  "artist": "CEphoto, Uwe Aranas",
+  "country": "ポルトガル",
+  "region": "リスボン近郊",
+  "year": "2012 年",
+  "story": "山の上にあった修道院は、1755 年のリスボン大地震で廃墟になった。19 世紀に、女王の夫フェルナンド 2 世がそれを買い取り、夏の離宮に造り変えた。中世の城、イスラムの宮殿、ポルトガルの古い様式を、好きなように混ぜている。1995 年に世界遺産。",
+  "look": "赤い部分が、もとの修道院を直した所。黄色い部分が、新しく建て増した所。丸屋根、時計塔、城壁のぎざぎざと、ひとつの建物の中で形が次々に替わる。おとぎ話の城の、もとになった姿のひとつ。",
+  "page": "https://commons.wikimedia.org/wiki/File:Sintra_Portugal_Pal%C3%A1cio_da_Pena-01.jpg",
+  "license": "CC BY-SA 3.0",
+  "credit": "写真: CEphoto, Uwe Aranas(CC BY-SA 3.0・Wikimedia Commons)"
  }
 ]
